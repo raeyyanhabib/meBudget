@@ -1,0 +1,132 @@
+package com.mebudget.app.data.backup
+
+import com.mebudget.app.data.local.CategoryDao
+import com.mebudget.app.data.local.CategoryEntity
+import com.mebudget.app.data.local.TransactionDao
+import com.mebudget.app.data.local.TransactionEntity
+import java.io.BufferedReader
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.nio.charset.StandardCharsets
+
+data class CsvImportResult(
+    val importedCount: Int,
+    val skippedDuplicates: Int,
+    val createdCategories: Int
+)
+
+/**
+ * Restores transactions from a CSV stream exported by [CsvExporter].
+ * Validates header, creates missing categories, and deduplicates on (timestamp + amount + rawText).
+ */
+class CsvImporter(
+    private val categoryDao: CategoryDao,
+    private val transactionDao: TransactionDao
+) {
+    suspend fun import(inputStream: InputStream): CsvImportResult {
+        var importedCount = 0
+        var skippedDuplicates = 0
+        var createdCategories = 0
+
+        BufferedReader(InputStreamReader(inputStream, StandardCharsets.UTF_8)).use { reader ->
+            val header = reader.readLine()?.trim()
+                ?: throw IllegalArgumentException("CSV file is empty.")
+            if (header != CsvExporter.CSV_HEADER) {
+                throw IllegalArgumentException("Invalid CSV header. Expected: ${CsvExporter.CSV_HEADER}")
+            }
+
+            val categoryCache = mutableMapOf<String, Int>()
+            reader.lineSequence()
+                .filter { it.isNotBlank() }
+                .forEach { line ->
+                    val columns = parseCsvLine(line)
+                    if (columns.size < 7) return@forEach
+
+                    val timestamp = columns[0].toLongOrNull() ?: return@forEach
+                    val type = columns[1].uppercase()
+                    val amount = columns[2].toDoubleOrNull() ?: return@forEach
+                    val currencyCode = columns[3].uppercase()
+                    val categoryName = columns[4].trim()
+                    val rawText = columns[5]
+                    val note = columns[6]
+
+                    if (transactionDao.existsDuplicate(timestamp, amount, rawText)) {
+                        skippedDuplicates++
+                        return@forEach
+                    }
+
+                    val categoryId = if (categoryName.isNotEmpty()) {
+                        val key = categoryName.lowercase()
+                        categoryCache[key] ?: run {
+                            val existing = categoryDao.findByName(categoryName)
+                            val id = if (existing != null) {
+                                existing.id
+                            } else {
+                                createdCategories++
+                                categoryDao.insert(
+                                    CategoryEntity(
+                                        name = categoryName,
+                                        keywords = key,
+                                        monthlyLimit = null,
+                                        colorHex = DEFAULT_IMPORTED_COLOR
+                                    )
+                                ).toInt()
+                            }
+                            categoryCache[key] = id
+                            id
+                        }
+                    } else {
+                        null
+                    }
+
+                    transactionDao.insert(
+                        TransactionEntity(
+                            type = type,
+                            amount = amount,
+                            currencyCode = currencyCode,
+                            categoryId = categoryId,
+                            rawText = rawText,
+                            note = note,
+                            timestamp = timestamp
+                        )
+                    )
+                    importedCount++
+                }
+        }
+
+        return CsvImportResult(
+            importedCount = importedCount,
+            skippedDuplicates = skippedDuplicates,
+            createdCategories = createdCategories
+        )
+    }
+
+    private fun parseCsvLine(line: String): List<String> {
+        val result = mutableListOf<String>()
+        val current = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < line.length) {
+            val ch = line[i]
+            when {
+                ch == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> {
+                    current.append('"')
+                    i++
+                }
+                ch == '"' -> inQuotes = !inQuotes
+                ch == ',' && !inQuotes -> {
+                    result.add(current.toString())
+                    current.setLength(0)
+                }
+                else -> current.append(ch)
+            }
+            i++
+        }
+        result.add(current.toString())
+        return result
+    }
+
+    private companion object {
+        const val DEFAULT_IMPORTED_COLOR = "#607D8B"
+    }
+}

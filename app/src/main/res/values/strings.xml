@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">meBudget</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_summary">Summary</string>
+    <string name="nav_templates">Templates</string>
+    <string name="nav_settings">Settings</string>
+    <string name="quick_entry_hint">e.g. 450 lunch uni</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="app_lock_title">Unlock meBudget</string>
+    <string name="app_lock_subtitle">Authenticate to view your offline budget</string>
+    <string name="ui_placeholder_notice">Boilerplate ready — awaiting UI design.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">meBudget</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_summary">الملخص</string>
+    <string name="nav_templates">القوالب</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="quick_entry_hint">مثال: 450 غداء جامعة</string>
+    <string name="action_save">حفظ</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_confirm">تأكيد</string>
+    <string name="app_lock_title">فتح meBudget</string>
+    <string name="app_lock_subtitle">تحقق من هويتك لعرض ميزانيتك دون إنترنت</string>
+    <string name="ui_placeholder_notice">الهيكل الأساسي جاهز — بانتظار تصميم الواجهة.</string>
+</resources>

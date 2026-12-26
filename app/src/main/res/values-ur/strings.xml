@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">meBudget</string>
+    <string name="nav_home">ہوم</string>
+    <string name="nav_summary">خلاصہ</string>
+    <string name="nav_templates">زمرے</string>
+    <string name="nav_settings">ترتیبات</string>
+    <string name="quick_entry_hint">مثلاً: 450 دوپہر کا کھانا یونی</string>
+    <string name="action_save">محفوظ کریں</string>
+    <string name="action_cancel">منسوخ کریں</string>
+    <string name="action_confirm">تصدیق کریں</string>
+    <string name="app_lock_title">meBudget ان لاک کریں</string>
+    <string name="app_lock_subtitle">اپنا آف لائن بجٹ دیکھنے کے لیے تصدیق کریں</string>
+    <string name="ui_placeholder_notice">بنیادی ڈھانچہ تیار ہے — یو آئی ڈیزائن کا انتظار ہے۔</string>
+</resources>
