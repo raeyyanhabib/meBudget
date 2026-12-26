@@ -16,9 +16,6 @@ interface CategoryDao {
     @Query("SELECT * FROM categories ORDER BY name ASC")
     suspend fun getAll(): List<CategoryEntity>
 
-    @Query("SELECT * FROM categories WHERE LOWER(name) = LOWER(:name) LIMIT 1")
-    suspend fun findByName(name: String): CategoryEntity?
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(category: CategoryEntity): Long
 

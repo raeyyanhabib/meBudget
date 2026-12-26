@@ -25,13 +25,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.ui.theme.CategorySwatchHexes
+import com.mebudget.app.ui.theme.parseHexColor
 
 @Composable
 fun AddEditCategoryDialog(
@@ -104,10 +104,7 @@ fun AddEditCategoryDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CategorySwatchHexes.forEach { hex ->
-                            val swatchColor = remember(hex) {
-                                runCatching { Color(android.graphics.Color.parseColor(hex)) }
-                                    .getOrDefault(Color(0xFF6F4E37))
-                            }
+                            val swatchColor = remember(hex) { parseHexColor(hex) }
                             val isSelected = selectedColor.equals(hex, ignoreCase = true)
                             Box(
                                 modifier = Modifier

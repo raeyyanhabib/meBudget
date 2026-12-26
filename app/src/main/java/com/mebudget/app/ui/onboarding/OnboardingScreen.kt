@@ -293,15 +293,11 @@ fun OnboardingScreen(
             defaultCurrency = selectedCurrency,
             existing = null,
             onSave = { _, name, monthlyLimit, keywords, colorHex ->
-                val cleanKeywords = keywords
-                    .split(",")
-                    .map { it.trim().lowercase() }
-                    .filter { it.isNotEmpty() }
-                    .ifEmpty { listOf(name.trim().lowercase()) }
-                    .joinToString(",")
+                val cleanName = name.trim()
+                val cleanKeywords = TriggerDictionary.normalizeKeywords(keywords, cleanName)
                 customCategories.add(
                     CategoryEntity(
-                        name = name.trim(),
+                        name = cleanName,
                         keywords = cleanKeywords,
                         monthlyLimit = monthlyLimit,
                         colorHex = colorHex

@@ -372,6 +372,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        if (::voiceManager.isInitialized && viewModel.uiState.value.isListening) {
+            AppLogger.action("voice_stopped_on_background")
+            voiceManager.destroy()
+            viewModel.setVoiceListening(false, "")
+        }
         if (isAppLockEnabled && !isChangingConfigurations && !suppressNextAutoLock) {
             AppLogger.action("app_auto_locked_on_background")
             appUnlocked = false

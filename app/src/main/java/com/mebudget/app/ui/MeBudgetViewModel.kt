@@ -14,6 +14,7 @@ import com.mebudget.app.domain.cycle.BillingCycleHelper
 import com.mebudget.app.domain.parser.CategoryTemplateSeed
 import com.mebudget.app.domain.parser.ParsedTransaction
 import com.mebudget.app.domain.parser.TransactionParser
+import com.mebudget.app.domain.parser.TriggerDictionary
 import com.mebudget.app.util.AppLogger
 import java.io.InputStream
 import java.io.OutputStream
@@ -25,7 +26,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -135,11 +138,11 @@ class MeBudgetViewModel(
     private val transientState = MutableStateFlow(TransientUiState())
 
     private val cycleDataFlow = combine(
-        container.settingsDataStore.settingsFlow,
-        transientState
-    ) { settings, ui ->
-        val cycles = BillingCycleHelper.recentCycles(settings.cycleResetDay, count = 3)
-        val safeOffset = ui.selectedCycleOffset.coerceIn(0, cycles.lastIndex)
+        container.settingsDataStore.settingsFlow.map { it.cycleResetDay }.distinctUntilChanged(),
+        transientState.map { it.selectedCycleOffset }.distinctUntilChanged()
+    ) { cycleResetDay, selectedCycleOffset ->
+        val cycles = BillingCycleHelper.recentCycles(cycleResetDay, count = 3)
+        val safeOffset = selectedCycleOffset.coerceIn(0, cycles.lastIndex)
         Triple(cycles.first(), cycles[safeOffset], cycles.reversed())
     }.flatMapLatest { (currentCycle, selectedCycle, oldestFirst) ->
         combine(
@@ -403,7 +406,7 @@ class MeBudgetViewModel(
     fun savePreviewEntry() {
         val preview = uiState.value.parsedPreview ?: return
         val amount = preview.amount
-        if (amount == null || amount <= 0.0) {
+        if (amount == null || !amount.isFinite() || amount <= 0.0) {
             AppLogger.warn("savePreviewEntry rejected: invalid amount")
             showMessage("Enter a valid amount to save.")
             return
@@ -433,7 +436,7 @@ class MeBudgetViewModel(
     }
 
     fun saveEditedDraft(draft: EditableDraft) {
-        if (draft.amount <= 0.0) {
+        if (!draft.amount.isFinite() || draft.amount <= 0.0) {
             AppLogger.warn("saveEditedDraft rejected: invalid amount")
             showMessage("Enter a valid amount.")
             return
@@ -585,7 +588,7 @@ class MeBudgetViewModel(
         note: String
     ) {
         val cleanPerson = personName.trim()
-        if (cleanPerson.isEmpty() || amount <= 0.0) {
+        if (cleanPerson.isEmpty() || !amount.isFinite() || amount <= 0.0) {
             AppLogger.warn("upsertLoan rejected: invalid input")
             showMessage("Enter a person name and valid amount.")
             return
@@ -685,27 +688,22 @@ class MeBudgetViewModel(
             showMessage("Category name is required.")
             return
         }
-        val cleanKeywords = keywords
-            .split(",")
-            .map { it.trim().lowercase() }
-            .filter { it.isNotEmpty() }
-            .ifEmpty { listOf(cleanName.lowercase()) }
-            .joinToString(",")
+        val cleanKeywords = TriggerDictionary.normalizeKeywords(keywords, cleanName)
 
         viewModelScope.launch(Dispatchers.IO) {
             val entity = CategoryEntity(
                 id = existingId ?: 0,
                 name = cleanName,
                 keywords = cleanKeywords,
-                monthlyLimit = monthlyLimit?.takeIf { it > 0.0 },
+                monthlyLimit = monthlyLimit?.takeIf { it.isFinite() && it > 0.0 },
                 colorHex = colorHex
             )
             if (existingId == null) {
                 val id = container.categoryDao.insert(entity)
-                AppLogger.action("category_created", "id=$id name=$cleanName")
+                AppLogger.action("category_created", "id=$id")
             } else {
                 container.categoryDao.update(entity)
-                AppLogger.action("category_updated", "id=$existingId name=$cleanName")
+                AppLogger.action("category_updated", "id=$existingId")
             }
             withContext(Dispatchers.Main) {
                 transientState.value = transientState.value.copy(
@@ -720,7 +718,7 @@ class MeBudgetViewModel(
     fun deleteCategory(category: CategoryEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             container.categoryDao.delete(category)
-            AppLogger.action("category_deleted", "id=${category.id} name=${category.name}")
+            AppLogger.action("category_deleted", "id=${category.id}")
             withContext(Dispatchers.Main) {
                 showMessage("Deleted \"${category.name}\"")
             }
@@ -739,7 +737,7 @@ class MeBudgetViewModel(
 
     fun saveExchangeRate(fromCurrency: String, rate: Double) {
         val cycleKey = uiState.value.selectedCycleKey
-        if (cycleKey.isEmpty() || rate <= 0.0) return
+        if (cycleKey.isEmpty() || !rate.isFinite() || rate <= 0.0) return
         viewModelScope.launch(Dispatchers.IO) {
             container.exchangeRateDao.upsert(
                 ExchangeRateEntity(
@@ -815,10 +813,12 @@ class MeBudgetViewModel(
     fun exportCsv(outputStream: OutputStream) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val categoriesById = container.categoryDao.getAll().associate { it.id to it.name }
-                val transactions = container.transactionDao.getAll()
-                container.csvExporter.export(transactions, categoriesById, outputStream)
-                transactions.size
+                outputStream.use { stream ->
+                    val categoriesById = container.categoryDao.getAll().associate { it.id to it.name }
+                    val transactions = container.transactionDao.getAll()
+                    container.csvExporter.export(transactions, categoriesById, stream)
+                    transactions.size
+                }
             }.onSuccess { count ->
                 AppLogger.action("csv_export_success", "rows=$count")
                 withContext(Dispatchers.Main) {
@@ -836,7 +836,9 @@ class MeBudgetViewModel(
     fun importCsv(inputStream: InputStream) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                container.csvImporter.import(inputStream)
+                inputStream.use { stream ->
+                    container.csvImporter.import(stream)
+                }
             }.onSuccess { result ->
                 AppLogger.action(
                     "csv_import_success",

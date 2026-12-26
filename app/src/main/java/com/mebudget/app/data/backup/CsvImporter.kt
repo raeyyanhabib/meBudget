@@ -35,17 +35,22 @@ class CsvImporter(
                 throw IllegalArgumentException("Invalid CSV header. Expected: ${CsvExporter.CSV_HEADER}")
             }
 
-            val categoryCache = mutableMapOf<String, Int>()
+            val categoryCache = categoryDao.getAll()
+                .associate { it.name.lowercase() to it.id }
+                .toMutableMap()
             reader.lineSequence()
                 .filter { it.isNotBlank() }
                 .forEach { line ->
                     val columns = parseCsvLine(line)
                     if (columns.size < 7) return@forEach
 
-                    val timestamp = columns[0].toLongOrNull() ?: return@forEach
-                    val type = columns[1].uppercase()
-                    val amount = columns[2].toDoubleOrNull() ?: return@forEach
-                    val currencyCode = columns[3].uppercase()
+                    val timestamp = columns[0].toLongOrNull()?.takeIf { it > 0L } ?: return@forEach
+                    val type = columns[1].trim().uppercase()
+                    if (type !in VALID_TRANSACTION_TYPES) return@forEach
+                    val amount = columns[2].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+                        ?: return@forEach
+                    val currencyCode = columns[3].trim().uppercase()
+                    if (currencyCode.isEmpty()) return@forEach
                     val categoryName = columns[4].trim()
                     val rawText = columns[5]
                     val note = columns[6]
@@ -58,20 +63,15 @@ class CsvImporter(
                     val categoryId = if (categoryName.isNotEmpty()) {
                         val key = categoryName.lowercase()
                         categoryCache[key] ?: run {
-                            val existing = categoryDao.findByName(categoryName)
-                            val id = if (existing != null) {
-                                existing.id
-                            } else {
-                                createdCategories++
-                                categoryDao.insert(
-                                    CategoryEntity(
-                                        name = categoryName,
-                                        keywords = key,
-                                        monthlyLimit = null,
-                                        colorHex = DEFAULT_IMPORTED_COLOR
-                                    )
-                                ).toInt()
-                            }
+                            createdCategories++
+                            val id = categoryDao.insert(
+                                CategoryEntity(
+                                    name = categoryName,
+                                    keywords = key,
+                                    monthlyLimit = null,
+                                    colorHex = DEFAULT_IMPORTED_COLOR
+                                )
+                            ).toInt()
                             categoryCache[key] = id
                             id
                         }
@@ -128,5 +128,6 @@ class CsvImporter(
 
     private companion object {
         const val DEFAULT_IMPORTED_COLOR = "#607D8B"
+        val VALID_TRANSACTION_TYPES = setOf("EXPENSE", "ALLOWANCE")
     }
 }

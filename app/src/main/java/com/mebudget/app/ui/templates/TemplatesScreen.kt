@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,6 +31,7 @@ import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetMonoStyles
+import com.mebudget.app.ui.theme.parseHexColor
 
 /**
  * Manage category budget templates, monthly caps, and multilingual keywords.
@@ -156,10 +156,7 @@ private fun TemplateRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val swatchColor = remember(category.colorHex) {
-        runCatching { Color(android.graphics.Color.parseColor(category.colorHex)) }
-            .getOrDefault(Color(0xFF6F4E37))
-    }
+    val swatchColor = remember(category.colorHex) { parseHexColor(category.colorHex) }
 
     Row(
         modifier = Modifier

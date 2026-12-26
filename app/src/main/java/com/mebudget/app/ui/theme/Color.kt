@@ -60,3 +60,7 @@ val CategorySwatchHexes: List<String> = listOf(
     "#7A6A4F", // Olive Brass
     "#5E5468"  // Plum Slate
 )
+
+fun parseHexColor(hex: String): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }
+        .getOrDefault(LattePrimary)

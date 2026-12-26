@@ -1,6 +1,7 @@
 package com.mebudget.app.domain.parser
 
 import com.mebudget.app.data.local.CategoryEntity
+import java.util.Locale
 
 /**
  * Built-in offline dictionary of transaction trigger words and default category templates.
@@ -21,6 +22,13 @@ data class CategoryTemplateSeed(
 }
 
 object TriggerDictionary {
+
+    fun normalizeKeywords(raw: String, fallbackName: String): String =
+        raw.split(",")
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+            .ifEmpty { listOf(fallbackName.trim().lowercase(Locale.ROOT)) }
+            .joinToString(",")
 
     val expenseTriggerWords: Set<String> = setOf(
         "spent", "spend", "paid", "pay", "bought", "buy", "purchased", "purchase",
