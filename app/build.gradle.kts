@@ -17,10 +17,7 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    androidResources {
-        localeFilters += listOf("en", "en-rGB", "fr", "de", "es", "ar", "ur")
+        resourceConfigurations += listOf("en", "en-rGB", "fr", "de", "es", "ar", "ur")
     }
 
     buildTypes {
