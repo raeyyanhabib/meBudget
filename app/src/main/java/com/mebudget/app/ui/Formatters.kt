@@ -1,0 +1,90 @@
+package com.mebudget.app.ui
+
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+data class LanguageOption(val tag: String, val label: String)
+
+object MeBudgetOptions {
+    val currencies: List<String> = listOf("PKR", "USD", "EUR", "GBP", "AED", "SAR")
+
+    val uiLanguages: List<LanguageOption> = listOf(
+        LanguageOption("en-US", "English (US)"),
+        LanguageOption("en-GB", "English (UK)"),
+        LanguageOption("fr", "Français"),
+        LanguageOption("de", "Deutsch"),
+        LanguageOption("es", "Español"),
+        LanguageOption("ar", "العربية (RTL)"),
+        LanguageOption("ur", "اردو (RTL)")
+    )
+
+    val voiceLanguages: List<LanguageOption> = listOf(
+        LanguageOption("en-US", "English (US)"),
+        LanguageOption("en-GB", "English (UK)"),
+        LanguageOption("en-PK", "English (Pakistan)"),
+        LanguageOption("ur-PK", "Urdu (Pakistan)"),
+        LanguageOption("fr-FR", "French"),
+        LanguageOption("de-DE", "German"),
+        LanguageOption("es-ES", "Spanish"),
+        LanguageOption("ar-SA", "Arabic")
+    )
+
+    fun languageLabelFor(tag: String, options: List<LanguageOption>): String =
+        options.firstOrNull { it.tag == tag }?.label ?: tag
+}
+
+object Formatters {
+    private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+    private val shortMonthFormatter = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
+
+    fun formatMoney(
+        amount: Double,
+        currencyCode: String,
+        showPlus: Boolean = false
+    ): String {
+        val hasFraction = kotlin.math.abs(amount % 1.0) > 0.004
+        val nf = NumberFormat.getNumberInstance(Locale.US).apply {
+            minimumFractionDigits = if (hasFraction) 2 else 0
+            maximumFractionDigits = if (hasFraction) 2 else 0
+        }
+        val formattedNumber = nf.format(kotlin.math.abs(amount))
+        val prefix = when {
+            amount < 0.0 -> "-"
+            showPlus -> "+"
+            else -> ""
+        }
+        return "$prefix$currencyCode $formattedNumber"
+    }
+
+    fun formatRate(rate: Double): String {
+        val nf = NumberFormat.getNumberInstance(Locale.US).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
+        return nf.format(rate)
+    }
+
+    fun formatTime(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+        Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalTime().format(timeFormatter)
+
+    fun formatCycleShortLabel(cycleKey: String): String = runCatching {
+        val parts = cycleKey.split("-")
+        val date = LocalDate.of(parts[0].toInt(), parts[1].toInt(), 1)
+        date.format(shortMonthFormatter)
+    }.getOrDefault(cycleKey)
+
+    fun formatOrdinalDay(day: Int): String {
+        val suffix = when {
+            day in 11..13 -> "th"
+            day % 10 == 1 -> "st"
+            day % 10 == 2 -> "nd"
+            day % 10 == 3 -> "rd"
+            else -> "th"
+        }
+        return "$day$suffix of every month"
+    }
+}

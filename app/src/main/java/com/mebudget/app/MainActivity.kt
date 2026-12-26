@@ -1,34 +1,438 @@
 package com.mebudget.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.lifecycleScope
+import com.mebudget.app.domain.security.AppLockManager
+import com.mebudget.app.domain.voice.OnDeviceVoiceManager
+import com.mebudget.app.ui.AppTab
+import com.mebudget.app.ui.MeBudgetViewModel
+import com.mebudget.app.ui.components.AddEditCategoryDialog
+import com.mebudget.app.ui.components.EditEntryDialog
+import com.mebudget.app.ui.components.ExchangeRateDialog
 import com.mebudget.app.ui.home.HomeScreen
+import com.mebudget.app.ui.settings.SettingsScreen
+import com.mebudget.app.ui.summary.SummaryScreen
+import com.mebudget.app.ui.templates.TemplatesScreen
+import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetTheme
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
- * Single-activity Compose host.
- * Extends AppCompatActivity (a FragmentActivity) for BiometricPrompt and per-app locale support.
+ * Single-activity Compose host for meBudget.
+ * Defaults to the minimal Log (Quick Entry) screen with a crisp 3-tab bottom bar.
  */
 class MainActivity : AppCompatActivity() {
+
+    private val viewModel: MeBudgetViewModel by viewModels {
+        MeBudgetViewModel.Factory((application as MeBudgetApp).container)
+    }
+
+    private lateinit var voiceManager: OnDeviceVoiceManager
+    private var appUnlocked by mutableStateOf(true)
+    private var lockPromptActive = false
+
+    private val recordAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startVoiceCapture()
+        } else {
+            viewModel.showMessage("Microphone permission is needed for voice logging.")
+        }
+    }
+
+    private val exportCsvLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        contentResolver.openOutputStream(uri)?.let { outputStream ->
+            viewModel.exportCsv(outputStream)
+        } ?: viewModel.showMessage("Could not open destination file.")
+    }
+
+    private val importCsvLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        contentResolver.openInputStream(uri)?.let { inputStream ->
+            viewModel.importCsv(inputStream)
+        } ?: viewModel.showMessage("Could not read selected CSV file.")
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // TODO: Observe settingsDataStore.settingsFlow for appLockEnabled and invoke:
-        // AppLockManager.authenticate(this, getString(R.string.app_lock_title), getString(R.string.app_lock_subtitle), ...)
+        voiceManager = OnDeviceVoiceManager(
+            context = this,
+            onPartialResult = { partial -> viewModel.setVoiceListening(true, partial) },
+            onFinalResult = { finalText -> viewModel.onVoiceFinalResult(finalText) },
+            onError = {
+                viewModel.setVoiceListening(false, "")
+                viewModel.showMessage("Offline voice unavailable. Check Voice language in Settings.")
+            }
+        )
+
+        lifecycleScope.launch {
+            val initialSettings = (application as MeBudgetApp).container.settingsDataStore.settingsFlow.first()
+            if (initialSettings.appLockEnabled) {
+                appUnlocked = false
+                triggerBiometricUnlock()
+            }
+        }
 
         setContent {
             MeBudgetTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    HomeScreen(modifier = Modifier.padding(innerPadding))
+                val uiState by viewModel.uiState.collectAsState()
+                val snackbarHostState = remember { SnackbarHostState() }
+
+                LaunchedEffect(uiState.statusMessage) {
+                    val msg = uiState.statusMessage ?: return@LaunchedEffect
+                    snackbarHostState.showSnackbar(msg)
+                    viewModel.clearMessage()
                 }
+
+                if (!appUnlocked) {
+                    LockedScreen(onUnlockClick = { triggerBiometricUnlock() })
+                } else {
+                    Scaffold(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .imePadding(),
+                        containerColor = MaterialTheme.colorScheme.background,
+                        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                        bottomBar = {
+                            if (!uiState.showTemplatesScreen) {
+                                MeBudgetBottomBar(
+                                    activeTab = uiState.activeTab,
+                                    onTabSelected = { viewModel.selectTab(it) }
+                                )
+                            }
+                        }
+                    ) { innerPadding ->
+                        val contentModifier = Modifier.padding(innerPadding)
+
+                        if (uiState.showTemplatesScreen) {
+                            TemplatesScreen(
+                                categories = uiState.categories,
+                                defaultCurrency = uiState.settings.defaultCurrency,
+                                onBackClick = { viewModel.closeTemplatesScreen() },
+                                onAddClick = { viewModel.openAddBudgetDialog() },
+                                onEditClick = { viewModel.openEditCategoryDialog(it) },
+                                onDeleteClick = { viewModel.deleteCategory(it) },
+                                modifier = contentModifier
+                            )
+                        } else {
+                            when (uiState.activeTab) {
+                                AppTab.LOG -> HomeScreen(
+                                    uiState = uiState,
+                                    onAddBudgetClick = { viewModel.openAddBudgetDialog() },
+                                    onEntryInputChange = { viewModel.onEntryInputChange(it) },
+                                    onStartVoiceClick = { requestVoiceWithPermission() },
+                                    onConfirmVoiceClick = { voiceManager.stopAndFinalize() },
+                                    onCancelVoiceClick = {
+                                        voiceManager.destroy()
+                                        viewModel.setVoiceListening(false, "")
+                                    },
+                                    onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
+                                    onSavePreviewClick = { viewModel.savePreviewEntry() },
+                                    onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                    onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
+                                    onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
+                                    modifier = contentModifier
+                                )
+
+                                AppTab.BUDGET -> SummaryScreen(
+                                    uiState = uiState,
+                                    onSelectCycleKey = { viewModel.selectCycleKey(it) },
+                                    onOpenExchangeRateDialog = { viewModel.openExchangeRateDialog(it) },
+                                    onAddBudgetClick = { viewModel.openAddBudgetDialog() },
+                                    onManageTemplatesClick = { viewModel.openTemplatesScreen() },
+                                    modifier = contentModifier
+                                )
+
+                                AppTab.SETTINGS -> SettingsScreen(
+                                    uiState = uiState,
+                                    onSelectDefaultCurrency = { viewModel.updateDefaultCurrency(it) },
+                                    onSelectResetDay = { viewModel.updateCycleResetDay(it) },
+                                    onManageCategoriesClick = { viewModel.openTemplatesScreen() },
+                                    onSelectUiLanguage = { tag ->
+                                        viewModel.updateUiLanguage(tag)
+                                        AppCompatDelegate.setApplicationLocales(
+                                            LocaleListCompat.forLanguageTags(tag)
+                                        )
+                                    },
+                                    onSelectVoiceLanguage = { viewModel.updateVoiceLanguage(it) },
+                                    onToggleAutocorrect = { viewModel.setAutocorrectEnabled(it) },
+                                    onToggleAppLock = { enabled ->
+                                        viewModel.setAppLockEnabled(enabled)
+                                        if (enabled) appUnlocked = true
+                                    },
+                                    onExportCsvClick = {
+                                        exportCsvLauncher.launch("meBudget-${LocalDate.now()}.csv")
+                                    },
+                                    onImportCsvClick = {
+                                        importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
+                                    },
+                                    modifier = contentModifier
+                                )
+                            }
+                        }
+
+                        // Modals
+                        if (uiState.showAddBudgetDialog) {
+                            AddEditCategoryDialog(
+                                defaultCurrency = uiState.settings.defaultCurrency,
+                                existing = uiState.editingCategory,
+                                onSave = { id, name, limit, keywords, colorHex ->
+                                    viewModel.upsertCategory(id, name, limit, keywords, colorHex)
+                                },
+                                onDismiss = { viewModel.dismissCategoryDialog() }
+                            )
+                        }
+
+                        uiState.editingDraft?.let { draft ->
+                            EditEntryDialog(
+                                draft = draft,
+                                categories = uiState.categories,
+                                onSave = { viewModel.saveEditedDraft(it) },
+                                onDismiss = { viewModel.dismissEditDraft() }
+                            )
+                        }
+
+                        uiState.exchangeRatePromptCurrency?.let { foreignCurrency ->
+                            ExchangeRateDialog(
+                                fromCurrency = foreignCurrency,
+                                defaultCurrency = uiState.settings.defaultCurrency,
+                                initialRate = uiState.selectedCycleRates[foreignCurrency],
+                                onConfirmRate = { rate ->
+                                    viewModel.saveExchangeRate(foreignCurrency, rate)
+                                },
+                                onDismiss = { viewModel.dismissExchangeRateDialog() }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun requestVoiceWithPermission() {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            startVoiceCapture()
+        } else {
+            recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun startVoiceCapture() {
+        val langTag = viewModel.uiState.value.settings.voiceLanguageTag
+        viewModel.setVoiceListening(true, "")
+        voiceManager.startListening(langTag)
+    }
+
+    private fun triggerBiometricUnlock() {
+        if (lockPromptActive) return
+        lockPromptActive = true
+        AppLockManager.authenticate(
+            activity = this,
+            title = getString(R.string.app_lock_title),
+            subtitle = getString(R.string.app_lock_subtitle),
+            onSuccess = {
+                lockPromptActive = false
+                appUnlocked = true
+            },
+            onFailure = {
+                lockPromptActive = false
+            }
+        )
+    }
+
+    override fun onDestroy() {
+        if (::voiceManager.isInitialized) {
+            voiceManager.destroy()
+        }
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun MeBudgetBottomBar(
+    activeTab: AppTab,
+    onTabSelected: (AppTab) -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                BottomNavItem(
+                    label = stringResource(R.string.nav_home),
+                    icon = MeBudgetIcons.EditNote,
+                    selected = activeTab == AppTab.LOG,
+                    onClick = { onTabSelected(AppTab.LOG) },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavItem(
+                    label = stringResource(R.string.nav_summary),
+                    icon = MeBudgetIcons.PieChart,
+                    selected = activeTab == AppTab.BUDGET,
+                    onClick = { onTabSelected(AppTab.BUDGET) },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavItem(
+                    label = stringResource(R.string.nav_settings),
+                    icon = MeBudgetIcons.Tune,
+                    selected = activeTab == AppTab.SETTINGS,
+                    onClick = { onTabSelected(AppTab.SETTINGS) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tint = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            style = if (selected) {
+                MaterialTheme.typography.labelLarge
+            } else {
+                MaterialTheme.typography.labelSmall
+            },
+            color = tint,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun LockedScreen(onUnlockClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(24.dp)
+        ) {
+            Icon(
+                imageVector = MeBudgetIcons.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(36.dp)
+            )
+            Text(
+                text = stringResource(R.string.app_lock_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.app_lock_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = onUnlockClick,
+                shape = RoundedCornerShape(6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
+                ),
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                Text("Unlock")
             }
         }
     }

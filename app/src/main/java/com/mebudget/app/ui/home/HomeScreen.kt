@@ -1,38 +1,494 @@
 package com.mebudget.app.ui.home
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
+import com.mebudget.app.data.local.CategoryEntity
+import com.mebudget.app.data.local.TransactionEntity
+import com.mebudget.app.ui.Formatters
+import com.mebudget.app.ui.MeBudgetUiState
+import com.mebudget.app.ui.components.PreviewConfirmCard
+import com.mebudget.app.ui.components.VoiceBar
+import com.mebudget.app.ui.theme.MeBudgetIcons
+import com.mebudget.app.ui.theme.MeBudgetMonoStyles
 
 /**
- * Placeholder for the Quick Entry + Today's logs screen.
+ * Default, minimal Quick Entry screen (Latte & Espresso).
+ * - No "Offline" badge anywhere.
+ * - Always provides a crisp "+" button in the header to add a budget category.
+ * - PreviewConfirmCard only appears when the user has typed or spoken an entry.
  */
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(
+    uiState: MeBudgetUiState,
+    onAddBudgetClick: () -> Unit,
+    onEntryInputChange: (String) -> Unit,
+    onStartVoiceClick: () -> Unit,
+    onConfirmVoiceClick: () -> Unit,
+    onCancelVoiceClick: () -> Unit,
+    onEditPreviewClick: () -> Unit,
+    onSavePreviewClick: () -> Unit,
+    onDeleteTransaction: (TransactionEntity) -> Unit,
+    onSwitchToMidMonthCycle: (Int) -> Unit,
+    onKeepFirstOfMonthCycle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium
+        // Minimal header: brand title on left, crisp "+" Add Budget button on right
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Surface(
+                onClick = onAddBudgetClick,
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MeBudgetIcons.Add,
+                        contentDescription = stringResource(R.string.action_add_budget),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+
+        // Scrollable body
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            // Minimal cycle balance header
+            item(key = "cycle_balance") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.spent_this_cycle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = Formatters.formatMoney(
+                            uiState.currentCycleSpent,
+                            uiState.settings.defaultCurrency
+                        ),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    if (uiState.currentCycleAllowances > 0.0) {
+                        Row(
+                            modifier = Modifier.padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Net remaining ",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = Formatters.formatMoney(
+                                    uiState.currentCycleNetRemaining,
+                                    uiState.settings.defaultCurrency
+                                ),
+                                style = MeBudgetMonoStyles.monoMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = " from allowance",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 18.dp),
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
+            }
+
+            // Optional mid-month onboarding cycle prompt
+            if (uiState.showMidMonthCyclePrompt) {
+                val launchDay = (uiState.settings.firstLaunchDayOfMonth ?: 1).coerceIn(1, 28)
+                item(key = "mid_month_prompt") {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Switch to a ${Formatters.formatOrdinalDay(launchDay).removeSuffix(" of every month")} cycle, or stay on 1st–1st?",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(onClick = onKeepFirstOfMonthCycle) {
+                                    Text(
+                                        text = "Stay 1st",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Button(
+                                    onClick = { onSwitchToMidMonthCycle(launchDay) },
+                                    shape = RoundedCornerShape(6.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                        contentColor = MaterialTheme.colorScheme.onSecondary
+                                    ),
+                                    modifier = Modifier.padding(start = 6.dp)
+                                ) {
+                                    Text("Use ${launchDay}th")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Preview card appears ONLY when the user has typed or spoken something
+            val preview = uiState.parsedPreview
+            if (preview != null) {
+                item(key = "preview_card") {
+                    PreviewConfirmCard(
+                        parsed = preview,
+                        categoryName = preview.categoryId?.let { uiState.categoriesById[it]?.name },
+                        rawInput = uiState.entryInput.trim(),
+                        onEdit = onEditPreviewClick,
+                        onSave = onSavePreviewClick
+                    )
+                }
+            }
+
+            // Today's entries section
+            item(key = "today_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.today),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = when (uiState.todayTransactions.size) {
+                            0 -> "No entries"
+                            1 -> "1 entry"
+                            else -> "${uiState.todayTransactions.size} entries"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (uiState.todayTransactions.isEmpty()) {
+                item(key = "today_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Type or tap the mic below to log your first entry today.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)
+                        )
+                    }
+                }
+            } else {
+                item(key = "today_list_card") {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            uiState.todayTransactions.forEachIndexed { index, tx ->
+                                TodayTransactionRow(
+                                    transaction = tx,
+                                    category = tx.categoryId?.let { uiState.categoriesById[it] },
+                                    onDelete = { onDeleteTransaction(tx) }
+                                )
+                                if (index < uiState.todayTransactions.lastIndex) {
+                                    HorizontalDivider(
+                                        thickness = 1.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pinned Quick Entry input bar (swaps cleanly to VoiceBar while listening)
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                ) {
+                    if (uiState.isListening) {
+                        VoiceBar(
+                            partialText = uiState.partialVoiceText,
+                            onConfirm = onConfirmVoiceClick,
+                            onCancel = onCancelVoiceClick
+                        )
+                    } else {
+                        QuickEntryInputRow(
+                            value = uiState.entryInput,
+                            onValueChange = onEntryInputChange,
+                            onSubmit = onSavePreviewClick,
+                            onMicClick = onStartVoiceClick
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickEntryInputRow(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onMicClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .height(46.dp),
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.background,
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (focused) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                }
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.quick_entry_hint),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused }
+                )
+            }
+        }
+
+        Surface(
+            onClick = onMicClick,
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(46.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = MeBudgetIcons.Mic,
+                    contentDescription = "Record voice entry",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayTransactionRow(
+    transaction: TransactionEntity,
+    category: CategoryEntity?,
+    onDelete: () -> Unit
+) {
+    val isAllowance = transaction.type == "ALLOWANCE"
+    val title = when {
+        isAllowance -> "Allowance"
+        category != null -> category.name
+        else -> "Uncategorized"
+    }
+    val subtitle = buildString {
+        if (transaction.note.isNotBlank()) {
+            append(transaction.note)
+            append(" · ")
+        }
+        append(Formatters.formatTime(transaction.timestamp))
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 54.dp)
+            .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = MeBudgetIcons.categoryIconFor(title),
+            contentDescription = null,
+            tint = if (isAllowance) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.size(20.dp)
         )
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
         Text(
-            text = stringResource(R.string.ui_placeholder_notice),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 8.dp)
+            text = Formatters.formatMoney(
+                transaction.amount,
+                transaction.currencyCode,
+                showPlus = isAllowance
+            ),
+            style = MeBudgetMonoStyles.monoMedium,
+            color = if (isAllowance) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
         )
+
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                imageVector = MeBudgetIcons.Delete,
+                contentDescription = stringResource(R.string.action_delete),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }

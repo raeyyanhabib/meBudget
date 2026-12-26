@@ -1,45 +1,143 @@
 package com.mebudget.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
 import com.mebudget.app.domain.parser.ParsedTransaction
+import com.mebudget.app.ui.Formatters
+import com.mebudget.app.ui.theme.MeBudgetIcons
+import com.mebudget.app.ui.theme.MeBudgetMonoStyles
 
 /**
- * Placeholder for the one-tap Preview & Confirm card displayed after text or voice entry.
+ * Crisp Latte & Espresso Preview & Confirm card shown only when text/voice input is active.
  */
 @Composable
 fun PreviewConfirmCard(
     parsed: ParsedTransaction,
     categoryName: String?,
+    rawInput: String,
+    onEdit: () -> Unit,
     onSave: () -> Unit,
-    onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = "${parsed.type}: ${parsed.currencyCode} ${parsed.amount ?: "--"}")
-            Text(text = "Category: ${categoryName ?: "Uncategorized"}")
-            Text(text = parsed.displayText)
+    val isAllowance = parsed.type == "ALLOWANCE"
+    val displayTitle = when {
+        categoryName != null -> categoryName
+        isAllowance -> "Allowance"
+        else -> "Uncategorized"
+    }
+    val amountText = parsed.amount?.let {
+        Formatters.formatMoney(it, parsed.currencyCode, showPlus = isAllowance)
+    } ?: "${parsed.currencyCode} --"
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_cancel))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = MeBudgetIcons.categoryIconFor(displayTitle),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = displayTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
-                TextButton(onClick = onSave) {
-                    Text(stringResource(R.string.action_save))
+                Text(
+                    text = amountText,
+                    style = MeBudgetMonoStyles.monoLarge,
+                    color = if (isAllowance) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+            }
+
+            Text(
+                text = "${if (isAllowance) "Allowance" else "Expense"} parsed from \"$rawInput\"",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.heightIn(min = 42.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_edit),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Button(
+                    onClick = onSave,
+                    enabled = parsed.amount != null && parsed.amount > 0.0,
+                    shape = RoundedCornerShape(6.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary
+                    ),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .heightIn(min = 42.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_save),
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }

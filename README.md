@@ -2,7 +2,7 @@
 
 Ultra-fast, **100% offline** personal expense & allowance tracker for Android — designed to complete a full entry within a **20–30 second window** (pay at a stand, log while walking to your table).
 
-> **Current Status:** Project boilerplate, offline Room/DataStore/CSV data layer, domain logic (parser, fuzzy matching, on-device voice, biometric lock, billing cycles), localization resources, and placeholder UI templates are scaffolded. UI design and screen layouts are pending.
+> **Current Status:** The **Latte & Espresso** Jetpack Compose UI, crisp offline bundled typography, reactive `MeBudgetViewModel` (Room + DataStore + on-device voice + biometric lock + SAF CSV), adaptive launcher icon, and end-to-end [Play Store Shipping Plan](docs/PLAY_STORE_SHIPPING_PLAN.md) are implemented. Ready for Gradle sync and device QA in Android Studio.
 
 ---
 
@@ -10,7 +10,7 @@ Ultra-fast, **100% offline** personal expense & allowance tracker for Android �
 
 - **Zero Network / 100% Offline:** `android.permission.INTERNET` is strictly omitted from `AndroidManifest.xml`. Only `RECORD_AUDIO` is requested for optional voice entry. No accounts, logins, cloud sync, or telemetry.
 - **Sub-Second Startup (~600 ms):** Manual Dependency Injection (`AppContainer`), lazy Room database initialization, and direct launch into Quick Entry.
-- **Ultra-Lightweight Release APK (4–8 MB target):** Native Kotlin + Jetpack Compose, OS-bundled SQLite (Room), OS-bundled on-device `SpeechRecognizer` (0 MB overhead), R8 full-mode shrinking, resource shrinking, and `material-icons-core` only (no `material-icons-extended`).
+- **Ultra-Lightweight Release APK (4–8 MB target):** Native Kotlin + Jetpack Compose, OS-bundled SQLite (Room), OS-bundled on-device `SpeechRecognizer` (0 MB overhead), R8 full-mode shrinking, resource shrinking, crisp bundled offline fonts (`Crimson Pro`, `PT Sans`, `IBM Plex Mono` ≈ 878 KB), and lightweight custom vector icons (zero `material-icons-extended`).
 
 ---
 
@@ -65,16 +65,19 @@ app/
 │       │   ├── security/                    # AppLockManager (BiometricPrompt)
 │       │   └── cycle/                       # BillingCycleHelper
 │       └── ui/
-│           ├── theme/                       # Material 3 theme placeholders
-│           ├── components/                  # VoiceBar, PreviewConfirmCard, ExchangeRateDialog
-│           ├── home/                        # Quick Entry + Today's logs (placeholder)
-│           ├── summary/                     # Everything & Category breakdown (placeholder)
-│           ├── templates/                   # Categories, caps, keywords (placeholder)
-│           └── settings/                    # Languages, cycle day, lock, CSV (placeholder)
+│           ├── Formatters.kt                # Currency, rate, ordinal & cycle label formatters
+│           ├── MeBudgetViewModel.kt         # Reactive StateFlow VM (Room, DataStore, CSV)
+│           ├── theme/                       # Latte & Espresso palette, shapes, fonts, icons
+│           ├── components/                  # VoiceBar, PreviewConfirmCard, Category/Entry/Rate dialogs
+│           ├── home/                        # Minimal Log screen (+ Add Budget, Today's entries)
+│           ├── summary/                     # Monthly summary + 3-month switcher + category bars
+│           ├── templates/                   # Category templates, caps, multilingual keywords
+│           └── settings/                    # 4-section Settings (Cycle, Language, Security, Backup)
 ├── src/test/                                # Starter JUnit unit tests
 └── build.gradle.kts
 docs/
-└── PRD.md                                   # Full Product Requirements Document
+├── PRD.md                                   # Full Product Requirements Document
+└── PLAY_STORE_SHIPPING_PLAN.md              # Start-to-finish Google Play Store roadmap
 ```
 
 ---
@@ -90,4 +93,5 @@ docs/
 
 ## Documentation
 
-See [`docs/PRD.md`](docs/PRD.md) for the complete Product Requirements Document, schema specification, and design goals.
+- See [`docs/PRD.md`](docs/PRD.md) for the complete Product Requirements Document, schema specification, and design goals.
+- See [`docs/PLAY_STORE_SHIPPING_PLAN.md`](docs/PLAY_STORE_SHIPPING_PLAN.md) for the end-to-end Google Play Store build, signing, testing, privacy policy, and rollout plan.

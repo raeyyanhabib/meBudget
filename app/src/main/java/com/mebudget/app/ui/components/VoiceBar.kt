@@ -1,56 +1,139 @@
 package com.mebudget.app.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
+import com.mebudget.app.ui.theme.MeBudgetIcons
 
 /**
- * Placeholder for the Gemini-style live audio bar with manual OK/Confirm button
- * and 3-second silence auto-finalize feedback.
+ * Crisp live audio capture bar with animated level bars, Cancel, and manual Confirm.
+ * Automatically finalizes after 3 seconds of silence via [OnDeviceVoiceManager].
  */
 @Composable
 fun VoiceBar(
-    isListening: Boolean,
     partialText: String,
-    onStartListening: () -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = when {
-                isListening && partialText.isNotBlank() -> partialText
-                isListening -> "Listening..."
-                else -> "Voice input ready"
-            }
+    val transition = rememberInfiniteTransition(label = "voice_bars")
+    val barFactors = listOf(0, 140, 280, 90, 210).mapIndexed { index, delay ->
+        val factor by transition.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = 480 + (index * 45),
+                    delayMillis = delay,
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bar_$index"
         )
-        Row {
-            if (isListening) {
-                TextButton(onClick = onCancel) {
-                    Text(stringResource(R.string.action_cancel))
+        factor
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.height(22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                barFactors.forEach { factor ->
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height((6 + (16 * factor)).dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.primary,
+                                shape = RoundedCornerShape(1.dp)
+                            )
+                    )
                 }
-                TextButton(onClick = onConfirm) {
-                    Text(stringResource(R.string.action_confirm))
-                }
-            } else {
-                TextButton(onClick = onStartListening) {
-                    Text("Mic")
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = partialText.ifBlank { "Listening…" },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Tap check or pause 3s to finish",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+
+            IconButton(
+                onClick = onCancel,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = MeBudgetIcons.Close,
+                    contentDescription = stringResource(R.string.action_cancel),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Surface(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MeBudgetIcons.Check,
+                        contentDescription = stringResource(R.string.action_confirm),
+                        tint = MaterialTheme.colorScheme.onSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
