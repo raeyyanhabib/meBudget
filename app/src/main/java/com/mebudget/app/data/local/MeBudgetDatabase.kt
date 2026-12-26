@@ -4,56 +4,60 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
         CategoryEntity::class,
         TransactionEntity::class,
-        ExchangeRateEntity::class
+        ExchangeRateEntity::class,
+        LoanEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class MeBudgetDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun transactionDao(): TransactionDao
     abstract fun exchangeRateDao(): ExchangeRateDao
+    abstract fun loanDao(): LoanDao
 
     companion object {
         private const val DATABASE_NAME = "mebudget.db"
 
-        val DEFAULT_CATEGORIES: List<CategoryEntity> = listOf(
-            CategoryEntity(
-                name = "University",
-                keywords = "uni,university,canteen,tuition,books,جامعہ",
-                monthlyLimit = null,
-                colorHex = "#4CAF50"
-            ),
-            CategoryEntity(
-                name = "Football / Sports",
-                keywords = "football,futsal,sports,gym,match,turf",
-                monthlyLimit = null,
-                colorHex = "#2196F3"
-            ),
-            CategoryEntity(
-                name = "Petrol",
-                keywords = "petrol,fuel,gas,bike,car,پٹرول",
-                monthlyLimit = null,
-                colorHex = "#FF9800"
-            ),
-            CategoryEntity(
-                name = "Leisure",
-                keywords = "leisure,coffee,snacks,hangout,movie,outing",
-                monthlyLimit = null,
-                colorHex = "#9C27B0"
-            )
-        )
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `loans` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `personName` TEXT NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `currencyCode` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `isReturned` INTEGER NOT NULL,
+                        `returnedAt` INTEGER
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_loans_timestamp` ON `loans` (`timestamp`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_loans_isReturned` ON `loans` (`isReturned`)"
+                )
+            }
+        }
 
         fun create(context: Context): MeBudgetDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 MeBudgetDatabase::class.java,
                 DATABASE_NAME
-            ).build()
+            )
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

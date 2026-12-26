@@ -31,6 +31,7 @@ import com.mebudget.app.ui.theme.MeBudgetMonoStyles
 
 /**
  * Crisp Latte & Espresso Preview & Confirm card shown only when text/voice input is active.
+ * Supports Expense, Allowance, and Loan previews.
  */
 @Composable
 fun PreviewConfirmCard(
@@ -42,14 +43,22 @@ fun PreviewConfirmCard(
     modifier: Modifier = Modifier
 ) {
     val isAllowance = parsed.type == "ALLOWANCE"
+    val isLoan = parsed.type == "LOAN"
     val displayTitle = when {
+        isLoan -> "Loan · ${parsed.personName ?: "Person"}"
         categoryName != null -> categoryName
         isAllowance -> "Allowance"
         else -> "Uncategorized"
     }
+    val iconVector = if (isLoan) MeBudgetIcons.Handshake else MeBudgetIcons.categoryIconFor(displayTitle)
     val amountText = parsed.amount?.let {
         Formatters.formatMoney(it, parsed.currencyCode, showPlus = isAllowance)
     } ?: "${parsed.currencyCode} --"
+    val typeLabel = when {
+        isLoan -> "Loan"
+        isAllowance -> "Allowance"
+        else -> "Expense"
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -72,7 +81,7 @@ fun PreviewConfirmCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = MeBudgetIcons.categoryIconFor(displayTitle),
+                        imageVector = iconVector,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
@@ -95,7 +104,7 @@ fun PreviewConfirmCard(
             }
 
             Text(
-                text = "${if (isAllowance) "Allowance" else "Expense"} parsed from \"$rawInput\"",
+                text = "$typeLabel parsed from \"$rawInput\"",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -135,7 +144,7 @@ fun PreviewConfirmCard(
                         .heightIn(min = 42.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.action_save),
+                        text = if (isLoan) "Save loan" else stringResource(R.string.action_save),
                         style = MaterialTheme.typography.labelLarge
                     )
                 }

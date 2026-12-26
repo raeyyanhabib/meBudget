@@ -260,6 +260,58 @@ object MeBudgetIcons {
         }
     }
 
+    val Home: ImageVector by lazy {
+        strokeIcon("Home") {
+            sPath {
+                moveTo(3.5f, 11f); lineTo(12f, 4f); lineTo(20.5f, 11f)
+                moveTo(5.5f, 10.5f); lineTo(5.5f, 20f); lineTo(18.5f, 20f); lineTo(18.5f, 10.5f)
+                moveTo(9.5f, 20f); lineTo(9.5f, 14f); lineTo(14.5f, 14f); lineTo(14.5f, 20f)
+            }
+        }
+    }
+
+    val Work: ImageVector by lazy {
+        strokeIcon("Work") {
+            sPath {
+                moveTo(3.5f, 7.5f); lineTo(20.5f, 7.5f); lineTo(20.5f, 19.5f); lineTo(3.5f, 19.5f); close()
+                moveTo(8.5f, 7.5f); lineTo(8.5f, 4.5f); lineTo(15.5f, 4.5f); lineTo(15.5f, 7.5f)
+                moveTo(3.5f, 12.5f); lineTo(20.5f, 12.5f)
+            }
+        }
+    }
+
+    val Health: ImageVector by lazy {
+        strokeIcon("Health") {
+            sPath {
+                moveTo(4f, 4f); lineTo(20f, 4f); lineTo(20f, 20f); lineTo(4f, 20f); close()
+                moveTo(12f, 8f); lineTo(12f, 16f)
+                moveTo(8f, 12f); lineTo(16f, 12f)
+            }
+        }
+    }
+
+    val ShoppingBag: ImageVector by lazy {
+        strokeIcon("ShoppingBag") {
+            sPath {
+                moveTo(5f, 8f); lineTo(19f, 8f); lineTo(20f, 20f); lineTo(4f, 20f); close()
+                moveTo(8.5f, 8f); lineTo(8.5f, 6f); curveTo(8.5f, 3.8f, 15.5f, 3.8f, 15.5f, 6f)
+                lineTo(15.5f, 8f)
+            }
+        }
+    }
+
+    val Handshake: ImageVector by lazy {
+        strokeIcon("Handshake") {
+            sPath {
+                moveTo(3f, 8.5f); lineTo(8f, 8.5f); lineTo(11f, 11.5f); lineTo(14.5f, 8.5f)
+                lineTo(21f, 8.5f)
+                moveTo(3f, 15.5f); lineTo(6.5f, 15.5f); lineTo(10f, 19f); lineTo(14f, 15.5f)
+                lineTo(17.5f, 15.5f); lineTo(21f, 12f)
+                moveTo(7.5f, 12f); lineTo(10.5f, 15f); lineTo(15.5f, 10.5f)
+            }
+        }
+    }
+
     val Receipt: ImageVector by lazy {
         strokeIcon("Receipt") {
             sPath {
@@ -275,14 +327,24 @@ object MeBudgetIcons {
     fun categoryIconFor(categoryName: String?): ImageVector {
         val key = categoryName.orEmpty().lowercase()
         return when {
-            key.contains("uni") || key.contains("school") || key.contains("study") ||
-                key.contains("tuition") -> School
-            key.contains("petrol") || key.contains("fuel") || key.contains("gas") ||
-                key.contains("car") || key.contains("bike") -> GasStation
-            key.contains("foot") || key.contains("sport") || key.contains("gym") ||
-                key.contains("turf") -> Sports
-            key.contains("leisure") || key.contains("coffee") || key.contains("cafe") ||
-                key.contains("food") || key.contains("snack") -> Coffee
+            key.contains("loan") || key.contains("lend") || key.contains("udhar") -> Handshake
+            key.contains("uni") || key.contains("school") || key.contains("college") ||
+                key.contains("study") || key.contains("tuition") -> School
+            key.contains("travel") || key.contains("petrol") || key.contains("fuel") ||
+                key.contains("gas") || key.contains("commut") || key.contains("bike") ||
+                key.contains("car") -> GasStation
+            key.contains("sport") || key.contains("foot") || key.contains("cricket") ||
+                key.contains("gym") || key.contains("turf") -> Sports
+            key.contains("work") || key.contains("office") || key.contains("job") -> Work
+            key.contains("home") || key.contains("bill") || key.contains("rent") ||
+                key.contains("house") -> Home
+            key.contains("health") || key.contains("pharm") || key.contains("med") ||
+                key.contains("clinic") -> Health
+            key.contains("shop") || key.contains("cloth") || key.contains("personal") ||
+                key.contains("grocer") || key.contains("mart") -> ShoppingBag
+            key.contains("leisure") || key.contains("food") || key.contains("dining") ||
+                key.contains("coffee") || key.contains("cafe") || key.contains("snack") ||
+                key.contains("outing") -> Coffee
             key.contains("allow") || key.contains("income") || key.contains("salary") -> Payments
             else -> Receipt
         }

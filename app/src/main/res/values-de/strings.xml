@@ -38,4 +38,11 @@
     <string name="import_csv">CSV importieren</string>
     <string name="app_lock_title">meBudget entsperren</string>
     <string name="app_lock_subtitle">Authentifizieren für Ihr lokales Budget</string>
+    <string name="tab_expenses">Ausgaben</string>
+    <string name="tab_loans">Verliehen</string>
+    <string name="action_add_loan">Darlehen hinzufügen</string>
+    <string name="loans_outstanding">Offene Darlehen</string>
+    <string name="onboarding_title">Budget einrichten</string>
+    <string name="onboarding_subtitle">Wählen Sie Währung und Kategorien. Jede enthält Schlüsselwörter zur automatischen Sortierung.</string>
+    <string name="action_start_logging">Loslegen</string>
 </resources>

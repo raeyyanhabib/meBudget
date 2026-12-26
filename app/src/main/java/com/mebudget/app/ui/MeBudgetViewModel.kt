@@ -6,11 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.mebudget.app.AppContainer
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.ExchangeRateEntity
-import com.mebudget.app.data.local.MeBudgetDatabase
+import com.mebudget.app.data.local.LoanEntity
 import com.mebudget.app.data.local.TransactionEntity
 import com.mebudget.app.data.prefs.UserSettings
 import com.mebudget.app.domain.cycle.BillingCycle
 import com.mebudget.app.domain.cycle.BillingCycleHelper
+import com.mebudget.app.domain.parser.CategoryTemplateSeed
 import com.mebudget.app.domain.parser.ParsedTransaction
 import com.mebudget.app.domain.parser.TransactionParser
 import com.mebudget.app.util.AppLogger
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class AppTab { LOG, BUDGET, SETTINGS }
+enum class BudgetSubTab { EXPENSES, LOANS }
 
 data class EditableDraft(
     val type: String,
@@ -38,6 +40,7 @@ data class EditableDraft(
     val categoryId: Int?,
     val note: String,
     val rawText: String,
+    val personName: String = "",
     val existingTransactionId: Int? = null,
     val existingTimestamp: Long? = null
 )
@@ -48,7 +51,9 @@ data class CategorySpendSummary(
 )
 
 data class MeBudgetUiState(
+    val isReady: Boolean = false,
     val activeTab: AppTab = AppTab.LOG,
+    val budgetSubTab: BudgetSubTab = BudgetSubTab.EXPENSES,
     val showTemplatesScreen: Boolean = false,
     val settings: UserSettings = UserSettings(),
     val categories: List<CategoryEntity> = emptyList(),
@@ -71,6 +76,12 @@ data class MeBudgetUiState(
     val selectedCycleForeignCurrencies: List<String> = emptyList(),
     val selectedCycleRates: Map<String, Double> = emptyMap(),
 
+    // Loans sub-tab inside Budget
+    val loans: List<LoanEntity> = emptyList(),
+    val activeLoanCount: Int = 0,
+    val settledLoanCount: Int = 0,
+    val outstandingLoansByCurrency: Map<String, Double> = emptyMap(),
+
     // Quick entry & voice
     val entryInput: String = "",
     val parsedPreview: ParsedTransaction? = null,
@@ -80,6 +91,8 @@ data class MeBudgetUiState(
     // Modals
     val showAddBudgetDialog: Boolean = false,
     val editingCategory: CategoryEntity? = null,
+    val showLoanDialog: Boolean = false,
+    val editingLoan: LoanEntity? = null,
     val editingDraft: EditableDraft? = null,
     val exchangeRatePromptCurrency: String? = null,
 
@@ -89,6 +102,7 @@ data class MeBudgetUiState(
 
 private data class TransientUiState(
     val activeTab: AppTab = AppTab.LOG,
+    val budgetSubTab: BudgetSubTab = BudgetSubTab.EXPENSES,
     val showTemplatesScreen: Boolean = false,
     val selectedCycleOffset: Int = 0, // 0 = current, 1 = prev, 2 = two months ago
     val entryInput: String = "",
@@ -96,6 +110,8 @@ private data class TransientUiState(
     val partialVoiceText: String = "",
     val showAddBudgetDialog: Boolean = false,
     val editingCategory: CategoryEntity? = null,
+    val showLoanDialog: Boolean = false,
+    val editingLoan: LoanEntity? = null,
     val editingDraft: EditableDraft? = null,
     val exchangeRatePromptCurrency: String? = null,
     val statusMessage: String? = null
@@ -147,9 +163,10 @@ class MeBudgetViewModel(
     val uiState: StateFlow<MeBudgetUiState> = combine(
         container.settingsDataStore.settingsFlow,
         container.categoryDao.observeAll(),
+        container.loanDao.observeAll(),
         cycleDataFlow,
         transientState
-    ) { settings, categories, cycleData, ui ->
+    ) { settings, categories, loans, cycleData, ui ->
         val categoriesById = categories.associateBy { it.id }
         val defaultCurrency = settings.defaultCurrency
         val currentRatesMap = cycleData.currentRates.associate { it.fromCurrency to it.toDefaultRate }
@@ -202,6 +219,13 @@ class MeBudgetViewModel(
             )
         }.sortedByDescending { it.spentInDefaultCurrency }
 
+        // Loans summary
+        val activeLoans = loans.filter { !it.isReturned }
+        val settledCount = loans.size - activeLoans.size
+        val outstandingByCurrency = activeLoans
+            .groupBy { it.currencyCode.uppercase() }
+            .mapValues { (_, items) -> items.sumOf { it.amount } }
+
         val parsedPreview = if (ui.entryInput.isNotBlank()) {
             TransactionParser.parse(
                 input = ui.entryInput,
@@ -219,7 +243,9 @@ class MeBudgetViewModel(
             BillingCycleHelper.shouldPromptMidMonthCycle(firstLaunchDay)
 
         MeBudgetUiState(
+            isReady = true,
             activeTab = ui.activeTab,
+            budgetSubTab = ui.budgetSubTab,
             showTemplatesScreen = ui.showTemplatesScreen,
             settings = settings,
             categories = categories,
@@ -237,12 +263,18 @@ class MeBudgetViewModel(
             selectedCycleCategorySpends = categorySummaries,
             selectedCycleForeignCurrencies = foreignCurrencies,
             selectedCycleRates = selectedRatesMap,
+            loans = loans,
+            activeLoanCount = activeLoans.size,
+            settledLoanCount = settledCount,
+            outstandingLoansByCurrency = outstandingByCurrency,
             entryInput = ui.entryInput,
             parsedPreview = parsedPreview,
             isListening = ui.isListening,
             partialVoiceText = ui.partialVoiceText,
             showAddBudgetDialog = ui.showAddBudgetDialog,
             editingCategory = ui.editingCategory,
+            showLoanDialog = ui.showLoanDialog,
+            editingLoan = ui.editingLoan,
             editingDraft = ui.editingDraft,
             exchangeRatePromptCurrency = ui.exchangeRatePromptCurrency,
             statusMessage = ui.statusMessage
@@ -255,11 +287,26 @@ class MeBudgetViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            if (container.categoryDao.getAll().isEmpty()) {
-                container.categoryDao.insertAll(MeBudgetDatabase.DEFAULT_CATEGORIES)
-                AppLogger.action("seed_default_categories", "count=${MeBudgetDatabase.DEFAULT_CATEGORIES.size}")
-            }
             container.settingsDataStore.recordFirstLaunchDayIfUnset(LocalDate.now().dayOfMonth)
+        }
+    }
+
+    fun completeOnboarding(
+        selectedSeeds: List<CategoryTemplateSeed>,
+        customCategories: List<CategoryEntity>,
+        defaultCurrency: String
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            container.settingsDataStore.setDefaultCurrency(defaultCurrency)
+            val entities = selectedSeeds.map { it.toEntity() } + customCategories
+            if (entities.isNotEmpty()) {
+                container.categoryDao.insertAll(entities)
+            }
+            container.settingsDataStore.setOnboardingComplete(true)
+            AppLogger.action(
+                "onboarding_complete",
+                "currency=$defaultCurrency categories=${entities.size}"
+            )
         }
     }
 
@@ -269,6 +316,11 @@ class MeBudgetViewModel(
             activeTab = tab,
             showTemplatesScreen = false
         )
+    }
+
+    fun selectBudgetSubTab(subTab: BudgetSubTab) {
+        AppLogger.action("budget_subtab_selected", "subTab=${subTab.name}")
+        transientState.value = transientState.value.copy(budgetSubTab = subTab)
     }
 
     fun openTemplatesScreen() {
@@ -321,7 +373,8 @@ class MeBudgetViewModel(
                 currencyCode = preview.currencyCode,
                 categoryId = preview.categoryId,
                 note = preview.displayText,
-                rawText = uiState.value.entryInput.trim()
+                rawText = uiState.value.entryInput.trim(),
+                personName = preview.personName.orEmpty()
             )
         )
     }
@@ -357,6 +410,18 @@ class MeBudgetViewModel(
         }
         val raw = uiState.value.entryInput.trim()
         AppLogger.action("preview_save_click", "type=${preview.type} currency=${preview.currencyCode}")
+
+        if (preview.type == "LOAN") {
+            val person = preview.personName?.takeIf { it.isNotBlank() } ?: "Unspecified"
+            commitNewLoan(
+                personName = person,
+                amount = amount,
+                currencyCode = preview.currencyCode,
+                note = raw
+            )
+            return
+        }
+
         commitTransaction(
             type = preview.type,
             amount = amount,
@@ -374,6 +439,7 @@ class MeBudgetViewModel(
             return
         }
         transientState.value = transientState.value.copy(editingDraft = null)
+
         val existingId = draft.existingTransactionId
         if (existingId != null) {
             viewModelScope.launch(Dispatchers.IO) {
@@ -394,6 +460,14 @@ class MeBudgetViewModel(
                     showMessage("Entry updated")
                 }
             }
+        } else if (draft.type == "LOAN") {
+            val person = draft.personName.trim().ifEmpty { "Unspecified" }
+            commitNewLoan(
+                personName = person,
+                amount = draft.amount,
+                currencyCode = draft.currencyCode,
+                note = draft.note.ifBlank { draft.rawText }
+            )
         } else {
             AppLogger.action("draft_save_new", "type=${draft.type} currency=${draft.currencyCode}")
             commitTransaction(
@@ -437,6 +511,34 @@ class MeBudgetViewModel(
         }
     }
 
+    private fun commitNewLoan(
+        personName: String,
+        amount: Double,
+        currencyCode: String,
+        note: String
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = container.loanDao.insert(
+                LoanEntity(
+                    personName = personName,
+                    amount = amount,
+                    currencyCode = currencyCode.uppercase(),
+                    note = note,
+                    timestamp = System.currentTimeMillis(),
+                    isReturned = false,
+                    returnedAt = null
+                )
+            )
+            AppLogger.action("loan_saved", "id=$id currency=${currencyCode.uppercase()}")
+            withContext(Dispatchers.Main) {
+                transientState.value = transientState.value.copy(
+                    entryInput = "",
+                    statusMessage = "Loan logged for $personName"
+                )
+            }
+        }
+    }
+
     fun deleteTransaction(tx: TransactionEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             container.transactionDao.delete(tx)
@@ -447,6 +549,105 @@ class MeBudgetViewModel(
         }
     }
 
+    // Loans CRUD
+    fun openAddLoanDialog() {
+        AppLogger.action("loan_add_dialog_open")
+        transientState.value = transientState.value.copy(
+            showLoanDialog = true,
+            editingLoan = null
+        )
+    }
+
+    fun openEditLoanDialog(loan: LoanEntity) {
+        AppLogger.action("loan_edit_dialog_open", "id=${loan.id}")
+        transientState.value = transientState.value.copy(
+            showLoanDialog = true,
+            editingLoan = loan
+        )
+    }
+
+    fun dismissLoanDialog() {
+        AppLogger.action("loan_dialog_dismiss")
+        transientState.value = transientState.value.copy(
+            showLoanDialog = false,
+            editingLoan = null
+        )
+    }
+
+    fun upsertLoan(
+        existingId: Int?,
+        existingTimestamp: Long?,
+        existingIsReturned: Boolean,
+        existingReturnedAt: Long?,
+        personName: String,
+        amount: Double,
+        currencyCode: String,
+        note: String
+    ) {
+        val cleanPerson = personName.trim()
+        if (cleanPerson.isEmpty() || amount <= 0.0) {
+            AppLogger.warn("upsertLoan rejected: invalid input")
+            showMessage("Enter a person name and valid amount.")
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val entity = LoanEntity(
+                id = existingId ?: 0,
+                personName = cleanPerson,
+                amount = amount,
+                currencyCode = currencyCode.uppercase(),
+                note = note.trim(),
+                timestamp = existingTimestamp ?: System.currentTimeMillis(),
+                isReturned = existingIsReturned,
+                returnedAt = existingReturnedAt
+            )
+            if (existingId == null) {
+                val id = container.loanDao.insert(entity)
+                AppLogger.action("loan_created", "id=$id currency=${currencyCode.uppercase()}")
+            } else {
+                container.loanDao.update(entity)
+                AppLogger.action("loan_updated", "id=$existingId currency=${currencyCode.uppercase()}")
+            }
+            withContext(Dispatchers.Main) {
+                transientState.value = transientState.value.copy(
+                    showLoanDialog = false,
+                    editingLoan = null,
+                    statusMessage = if (existingId == null) "Loan added for $cleanPerson" else "Loan updated"
+                )
+            }
+        }
+    }
+
+    fun toggleLoanReturned(loan: LoanEntity) {
+        val nowReturned = !loan.isReturned
+        viewModelScope.launch(Dispatchers.IO) {
+            container.loanDao.update(
+                loan.copy(
+                    isReturned = nowReturned,
+                    returnedAt = if (nowReturned) System.currentTimeMillis() else null
+                )
+            )
+            AppLogger.action("loan_returned_toggled", "id=${loan.id} returned=$nowReturned")
+            withContext(Dispatchers.Main) {
+                showMessage(
+                    if (nowReturned) "Marked ${loan.personName} as received"
+                    else "Marked ${loan.personName} as pending"
+                )
+            }
+        }
+    }
+
+    fun deleteLoan(loan: LoanEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            container.loanDao.delete(loan)
+            AppLogger.action("loan_deleted", "id=${loan.id}")
+            withContext(Dispatchers.Main) {
+                showMessage("Loan removed")
+            }
+        }
+    }
+
+    // Categories CRUD
     fun openAddBudgetDialog() {
         AppLogger.action("budget_add_dialog_open")
         transientState.value = transientState.value.copy(

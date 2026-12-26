@@ -38,4 +38,11 @@
     <string name="import_csv">Import CSV</string>
     <string name="app_lock_title">Unlock meBudget</string>
     <string name="app_lock_subtitle">Authenticate to view your local budget</string>
+    <string name="tab_expenses">Expenses</string>
+    <string name="tab_loans">Loans</string>
+    <string name="action_add_loan">Add loan</string>
+    <string name="loans_outstanding">Outstanding loans</string>
+    <string name="onboarding_title">Set up your budget</string>
+    <string name="onboarding_subtitle">Pick your currency and the categories you use. Each includes built-in trigger words for auto-sorting.</string>
+    <string name="action_start_logging">Start logging</string>
 </resources>

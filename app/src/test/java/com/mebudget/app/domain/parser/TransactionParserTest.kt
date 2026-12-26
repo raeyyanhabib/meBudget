@@ -1,6 +1,5 @@
 package com.mebudget.app.domain.parser
 
-import com.mebudget.app.data.local.CategoryEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,29 +7,26 @@ import org.junit.Test
 
 class TransactionParserTest {
 
-    private val sampleCategories = listOf(
-        CategoryEntity(
-            id = 1,
-            name = "University",
-            keywords = "uni,university,canteen",
-            monthlyLimit = null,
-            colorHex = "#4CAF50"
-        ),
-        CategoryEntity(
-            id = 2,
-            name = "Football / Sports",
-            keywords = "football,futsal,sports",
-            monthlyLimit = null,
-            colorHex = "#2196F3"
-        ),
-        CategoryEntity(
-            id = 3,
-            name = "Petrol",
-            keywords = "petrol,fuel,gas",
-            monthlyLimit = null,
-            colorHex = "#FF9800"
-        )
-    )
+    private val defaultCategories = TriggerDictionary.defaultCategoryTemplates
+        .mapIndexed { index, seed -> seed.toEntity().copy(id = index + 1) }
+
+    private fun categoryNameFor(id: Int?): String? =
+        defaultCategories.firstOrNull { it.id == id }?.name
+
+    @Test
+    fun dictionary_hasTenCategoriesWithTenToTwentyKeywordsEach() {
+        assertEquals(10, TriggerDictionary.defaultCategoryTemplates.size)
+        val names = TriggerDictionary.defaultCategoryTemplates.map { it.name }
+        assertTrue("Sports" in names)
+        assertTrue("Travelling" in names)
+        assertFalse("Football" in names)
+        TriggerDictionary.defaultCategoryTemplates.forEach { seed ->
+            assertTrue(
+                "Category ${seed.name} has ${seed.keywords.size} keywords",
+                seed.keywords.size in 10..20
+            )
+        }
+    }
 
     @Test
     fun fuzzyMatcher_acceptsMinorTyposAndRejectsShortMismatches() {
@@ -41,59 +37,104 @@ class TransactionParserTest {
     }
 
     @Test
-    fun parse_expenseWithFuzzyCategoryAndAutocorrectOn() {
-        val parsed = TransactionParser.parse(
-            input = "450 lunch univrsity",
-            defaultCurrency = "PKR",
-            categories = sampleCategories,
-            autocorrectEnabled = true
+    fun parse_autoCategorizesFromPlaceAndAmount() {
+        val cases = listOf(
+            "450 canteen" to "University",
+            "1,200 petrol" to "Travelling",
+            "800 turf" to "Sports",
+            "600 burger" to "Food & Dining",
+            "2500 imtiaz" to "Groceries",
+            "900 office" to "Work & Office"
         )
-
-        assertEquals("EXPENSE", parsed.type)
-        assertEquals(450.0, parsed.amount!!, 0.001)
-        assertEquals("PKR", parsed.currencyCode)
-        assertEquals(1, parsed.categoryId)
-        assertEquals("450 lunch university", parsed.displayText)
+        cases.forEach { (input, expectedCategory) ->
+            val parsed = TransactionParser.parse(
+                input = input,
+                defaultCurrency = "PKR",
+                categories = defaultCategories,
+                autocorrectEnabled = true
+            )
+            assertEquals("EXPENSE", parsed.type)
+            assertEquals("Input: $input", expectedCategory, categoryNameFor(parsed.categoryId))
+        }
     }
 
     @Test
-    fun parse_expenseWithAutocorrectOffPreservesRawText() {
-        val parsed = TransactionParser.parse(
+    fun parse_expenseWithFuzzyCategoryAndAutocorrectToggle() {
+        val corrected = TransactionParser.parse(
             input = "450 lunch univrsity",
             defaultCurrency = "PKR",
-            categories = sampleCategories,
+            categories = defaultCategories,
+            autocorrectEnabled = true
+        )
+        assertEquals("EXPENSE", corrected.type)
+        assertEquals(450.0, corrected.amount!!, 0.001)
+        assertEquals("University", categoryNameFor(corrected.categoryId))
+        assertEquals("450 lunch university", corrected.displayText)
+
+        val preserved = TransactionParser.parse(
+            input = "450 lunch univrsity",
+            defaultCurrency = "PKR",
+            categories = defaultCategories,
             autocorrectEnabled = false
         )
-
-        assertEquals(1, parsed.categoryId)
-        assertEquals("450 lunch univrsity", parsed.displayText)
+        assertEquals("University", categoryNameFor(preserved.categoryId))
+        assertEquals("450 lunch univrsity", preserved.displayText)
     }
 
     @Test
-    fun parse_detectsForeignCurrencyOverride() {
-        val parsed = TransactionParser.parse(
+    fun parse_detectsForeignCurrencyAndAllowance() {
+        val usd = TransactionParser.parse(
             input = "spent 1 USD coffee",
             defaultCurrency = "PKR",
-            categories = sampleCategories,
+            categories = defaultCategories,
             autocorrectEnabled = true
         )
+        assertEquals("EXPENSE", usd.type)
+        assertEquals(1.0, usd.amount!!, 0.001)
+        assertEquals("USD", usd.currencyCode)
+        assertEquals("Food & Dining", categoryNameFor(usd.categoryId))
 
-        assertEquals("EXPENSE", parsed.type)
-        assertEquals(1.0, parsed.amount!!, 0.001)
-        assertEquals("USD", parsed.currencyCode)
+        val allowance = TransactionParser.parse(
+            input = "got 15000 allowance",
+            defaultCurrency = "PKR",
+            categories = defaultCategories,
+            autocorrectEnabled = true
+        )
+        assertEquals("ALLOWANCE", allowance.type)
+        assertEquals(15000.0, allowance.amount!!, 0.001)
+        assertEquals("PKR", allowance.currencyCode)
     }
 
     @Test
-    fun parse_detectsAllowanceEntry() {
-        val parsed = TransactionParser.parse(
-            input = "got 15000 allowance",
+    fun parse_detectsLoanAndExtractsPersonName() {
+        val english = TransactionParser.parse(
+            input = "loaned 2000 to Ali",
             defaultCurrency = "PKR",
-            categories = sampleCategories,
+            categories = defaultCategories,
             autocorrectEnabled = true
         )
+        assertEquals("LOAN", english.type)
+        assertEquals(2000.0, english.amount!!, 0.001)
+        assertEquals("Ali", english.personName)
 
-        assertEquals("ALLOWANCE", parsed.type)
-        assertEquals(15000.0, parsed.amount!!, 0.001)
-        assertEquals("PKR", parsed.currencyCode)
+        val withReason = TransactionParser.parse(
+            input = "lent 500 to Hamza for lunch",
+            defaultCurrency = "PKR",
+            categories = defaultCategories,
+            autocorrectEnabled = true
+        )
+        assertEquals("LOAN", withReason.type)
+        assertEquals(500.0, withReason.amount!!, 0.001)
+        assertEquals("Hamza", withReason.personName)
+
+        val romanUrdu = TransactionParser.parse(
+            input = "Ali ko 1,500 udhar",
+            defaultCurrency = "PKR",
+            categories = defaultCategories,
+            autocorrectEnabled = true
+        )
+        assertEquals("LOAN", romanUrdu.type)
+        assertEquals(1500.0, romanUrdu.amount!!, 0.001)
+        assertEquals("Ali", romanUrdu.personName)
     }
 }

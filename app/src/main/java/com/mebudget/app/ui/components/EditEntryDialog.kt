@@ -26,10 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.ui.EditableDraft
+import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetOptions
 
 @Composable
@@ -39,6 +41,15 @@ fun EditEntryDialog(
     onSave: (EditableDraft) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val isEditingExisting = draft.existingTransactionId != null
+    val typeOptions = remember(isEditingExisting) {
+        if (isEditingExisting) {
+            listOf("EXPENSE" to "Expense", "ALLOWANCE" to "Allowance")
+        } else {
+            listOf("EXPENSE" to "Expense", "ALLOWANCE" to "Allowance", "LOAN" to "Loan")
+        }
+    }
+
     var type by remember(draft) { mutableStateOf(draft.type) }
     var amountInput by remember(draft) {
         mutableStateOf(
@@ -49,9 +60,11 @@ fun EditEntryDialog(
     }
     var currency by remember(draft) { mutableStateOf(draft.currencyCode) }
     var selectedCategoryId by remember(draft) { mutableStateOf(draft.categoryId) }
+    var personName by remember(draft) { mutableStateOf(draft.personName) }
     var note by remember(draft) { mutableStateOf(draft.note) }
 
-    val parsedAmount = amountInput.toDoubleOrNull()
+    val parsedAmount = amountInput.replace(",", "").toDoubleOrNull()
+    val isLoan = type == "LOAN"
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -59,7 +72,7 @@ fun EditEntryDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
-                text = if (draft.existingTransactionId != null) "Edit saved entry" else "Edit entry",
+                text = if (isEditingExisting) "Edit saved entry" else "Edit entry",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -68,9 +81,9 @@ fun EditEntryDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("EXPENSE" to "Expense", "ALLOWANCE" to "Allowance").forEach { (value, label) ->
+                    typeOptions.forEach { (value, label) ->
                         val active = type == value
                         Surface(
                             onClick = { type = value },
@@ -86,7 +99,8 @@ fun EditEntryDialog(
                                 text = label,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (active) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp)
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp)
                             )
                         }
                     }
@@ -129,44 +143,56 @@ fun EditEntryDialog(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Category",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (isLoan) {
+                    OutlinedTextField(
+                        value = personName,
+                        onValueChange = { personName = it },
+                        label = { Text("Person name") },
+                        placeholder = { Text("e.g. Ali") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val noneSelected = selectedCategoryId == null
-                        Surface(
-                            onClick = { selectedCategoryId = null },
-                            shape = RoundedCornerShape(4.dp),
-                            color = if (noneSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Category",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = "None",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (noneSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                        categories.forEach { cat ->
-                            val active = selectedCategoryId == cat.id
+                            val noneSelected = selectedCategoryId == null
                             Surface(
-                                onClick = { selectedCategoryId = cat.id },
+                                onClick = { selectedCategoryId = null },
                                 shape = RoundedCornerShape(4.dp),
-                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow
+                                color = if (noneSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow
                             ) {
                                 Text(
-                                    text = cat.name,
+                                    text = "None",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    color = if (noneSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
+                            }
+                            categories.forEach { cat ->
+                                val active = selectedCategoryId == cat.id
+                                Surface(
+                                    onClick = { selectedCategoryId = cat.id },
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow
+                                ) {
+                                    Text(
+                                        text = cat.name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -180,6 +206,14 @@ fun EditEntryDialog(
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                draft.existingTimestamp?.let { ts ->
+                    Text(
+                        text = "Logged ${Formatters.formatDateTime(ts)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         },
         confirmButton = {
@@ -191,7 +225,8 @@ fun EditEntryDialog(
                             type = type,
                             amount = amount,
                             currencyCode = currency,
-                            categoryId = selectedCategoryId,
+                            categoryId = if (isLoan) null else selectedCategoryId,
+                            personName = personName.trim(),
                             note = note.trim()
                         )
                     )
@@ -204,7 +239,11 @@ fun EditEntryDialog(
                 )
             ) {
                 Text(
-                    if (draft.existingTransactionId != null) "Update" else stringResource(R.string.action_save)
+                    when {
+                        isEditingExisting -> "Update"
+                        isLoan -> "Save loan"
+                        else -> stringResource(R.string.action_save)
+                    }
                 )
             }
         },

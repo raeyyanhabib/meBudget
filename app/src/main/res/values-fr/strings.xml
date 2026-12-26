@@ -38,4 +38,11 @@
     <string name="import_csv">Importer CSV</string>
     <string name="app_lock_title">Déverrouiller meBudget</string>
     <string name="app_lock_subtitle">Authentifiez-vous pour accéder à votre budget local</string>
+    <string name="tab_expenses">Dépenses</string>
+    <string name="tab_loans">Prêts</string>
+    <string name="action_add_loan">Ajouter un prêt</string>
+    <string name="loans_outstanding">Prêts en cours</string>
+    <string name="onboarding_title">Configurez votre budget</string>
+    <string name="onboarding_subtitle">Choisissez votre devise et vos catégories. Chacune inclut des mots-clés pour le tri automatique.</string>
+    <string name="action_start_logging">Commencer</string>
 </resources>

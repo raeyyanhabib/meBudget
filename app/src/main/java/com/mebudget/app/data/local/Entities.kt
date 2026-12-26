@@ -8,10 +8,10 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "categories")
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val name: String,                  // e.g., "University", "Football", "Petrol", "Leisure"
+    val name: String,                  // e.g., "University", "Sports", "Travelling", "Groceries"
     val keywords: String,              // comma-separated: "uni,university,canteen,جامعہ"
     val monthlyLimit: Double? = null,  // optional category cap
-    val colorHex: String               // e.g., "#4CAF50"
+    val colorHex: String               // e.g., "#6F4E37"
 )
 
 @Entity(
@@ -42,4 +42,19 @@ data class ExchangeRateEntity(
     val cycleKey: String,              // e.g., "2026-12"
     val fromCurrency: String,          // e.g., "USD"
     val toDefaultRate: Double          // e.g., 278.5
+)
+
+@Entity(
+    tableName = "loans",
+    indices = [Index("timestamp"), Index("isReturned")]
+)
+data class LoanEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val personName: String,            // e.g., "Ali"
+    val amount: Double,                // loaned amount
+    val currencyCode: String,          // e.g., "PKR", "USD"
+    val note: String,                  // cleaned note / original entry
+    val timestamp: Long,               // epoch millis when loan was recorded
+    val isReturned: Boolean = false,   // checklist completion status
+    val returnedAt: Long? = null       // epoch millis when marked received
 )

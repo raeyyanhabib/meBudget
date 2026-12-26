@@ -5,6 +5,7 @@ import com.mebudget.app.data.backup.CsvExporter
 import com.mebudget.app.data.backup.CsvImporter
 import com.mebudget.app.data.local.CategoryDao
 import com.mebudget.app.data.local.ExchangeRateDao
+import com.mebudget.app.data.local.LoanDao
 import com.mebudget.app.data.local.MeBudgetDatabase
 import com.mebudget.app.data.local.TransactionDao
 import com.mebudget.app.data.prefs.SettingsDataStore
@@ -30,6 +31,10 @@ class AppContainer(context: Context) {
 
     val exchangeRateDao: ExchangeRateDao by lazy {
         database.exchangeRateDao()
+    }
+
+    val loanDao: LoanDao by lazy {
+        database.loanDao()
     }
 
     val settingsDataStore: SettingsDataStore by lazy {

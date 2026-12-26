@@ -38,4 +38,11 @@
     <string name="import_csv">CSV امپورٹ</string>
     <string name="app_lock_title">meBudget ان لاک کریں</string>
     <string name="app_lock_subtitle">اپنا مقامی بجٹ دیکھنے کے لیے تصدیق کریں</string>
+    <string name="tab_expenses">اخراجات</string>
+    <string name="tab_loans">قرضے</string>
+    <string name="action_add_loan">قرض شامل کریں</string>
+    <string name="loans_outstanding">واجب الوصول قرضے</string>
+    <string name="onboarding_title">اپنا بجٹ ترتیب دیں</string>
+    <string name="onboarding_subtitle">اپنی کرنسی اور زمرے منتخب کریں۔ ہر زمرے میں خودکار درجہ بندی کے الفاظ شامل ہیں۔</string>
+    <string name="action_start_logging">شروع کریں</string>
 </resources>

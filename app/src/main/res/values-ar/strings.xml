@@ -38,4 +38,11 @@
     <string name="import_csv">استيراد CSV</string>
     <string name="app_lock_title">فتح meBudget</string>
     <string name="app_lock_subtitle">تحقق من هويتك لعرض ميزانيتك المحلية</string>
+    <string name="tab_expenses">المصروفات</string>
+    <string name="tab_loans">القروض</string>
+    <string name="action_add_loan">إضافة قرض</string>
+    <string name="loans_outstanding">القروض المستحقة</string>
+    <string name="onboarding_title">إعداد ميزانيتك</string>
+    <string name="onboarding_subtitle">اختر عملتك والفئات التي تستخدمها. تتضمن كل فئة كلمات مفتاحية للتصنيف التلقائي.</string>
+    <string name="action_start_logging">ابدأ التسجيل</string>
 </resources>
