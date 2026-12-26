@@ -8,6 +8,7 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.mebudget.app.util.AppLogger
 
 class OnDeviceVoiceManager(
     private val context: Context,
@@ -20,14 +21,18 @@ class OnDeviceVoiceManager(
     private var latestTranscript = ""
 
     private val silenceRunnable = Runnable {
+        AppLogger.action("voice_silence_timeout", "Auto-finalizing after ${SILENCE_TIMEOUT_MS}ms")
         stopAndFinalize()
     }
 
     fun startListening(languageTag: String) {
+        destroy()
         if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+            AppLogger.warn("On-device speech recognition unavailable for language=$languageTag")
             onError(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED)
             return
         }
+        AppLogger.action("voice_start", "language=$languageTag")
         latestTranscript = ""
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context).apply {
             setRecognitionListener(object : RecognitionListener {
@@ -54,13 +59,22 @@ class OnDeviceVoiceManager(
                     val finalText = results
                         ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull() ?: latestTranscript
+                    AppLogger.action("voice_result", "chars=${finalText.length}")
+                    releaseRecognizer()
                     onFinalResult(finalText)
                 }
 
                 override fun onError(error: Int) {
                     handler.removeCallbacks(silenceRunnable)
-                    if (latestTranscript.isNotBlank()) onFinalResult(latestTranscript)
-                    else onError(error)
+                    val fallback = latestTranscript
+                    releaseRecognizer()
+                    if (fallback.isNotBlank()) {
+                        AppLogger.warn("Voice ended with error=$error; keeping partial chars=${fallback.length}")
+                        onFinalResult(fallback)
+                    } else {
+                        AppLogger.warn("Voice error=$error with empty transcript")
+                        onError(error)
+                    }
                 }
             })
         }
@@ -77,6 +91,7 @@ class OnDeviceVoiceManager(
     /** Called by the manual OK/Send button or after 3 seconds of silence */
     fun stopAndFinalize() {
         handler.removeCallbacks(silenceRunnable)
+        AppLogger.action("voice_stop_finalize")
         recognizer?.stopListening()
     }
 
@@ -85,10 +100,14 @@ class OnDeviceVoiceManager(
         handler.postDelayed(silenceRunnable, SILENCE_TIMEOUT_MS)
     }
 
-    fun destroy() {
-        handler.removeCallbacks(silenceRunnable)
+    private fun releaseRecognizer() {
         recognizer?.destroy()
         recognizer = null
+    }
+
+    fun destroy() {
+        handler.removeCallbacks(silenceRunnable)
+        releaseRecognizer()
     }
 
     private companion object {

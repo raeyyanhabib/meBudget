@@ -1,15 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">meBudget</string>
-    <string name="nav_home">Accueil</string>
-    <string name="nav_summary">Résumé</string>
-    <string name="nav_templates">Catégories</string>
+    <string name="nav_home">Saisie</string>
+    <string name="nav_summary">Budget</string>
     <string name="nav_settings">Paramètres</string>
-    <string name="quick_entry_hint">ex. 450 déjeuner uni</string>
+    <string name="quick_entry_hint">Montant et note…</string>
     <string name="action_save">Enregistrer</string>
+    <string name="action_edit">Modifier</string>
     <string name="action_cancel">Annuler</string>
     <string name="action_confirm">Confirmer</string>
+    <string name="action_add_budget">Ajouter un budget</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="spent_this_cycle">Dépensé ce cycle</string>
+    <string name="today">Aujourd\'hui</string>
+    <string name="monthly_summary">Résumé mensuel</string>
+    <string name="everything_budget_net">Solde net global</string>
+    <string name="expenses">Dépenses</string>
+    <string name="allowances">Allocations</string>
+    <string name="categories">Catégories</string>
+    <string name="manage_templates">Gérer les modèles</string>
+    <string name="update_rate">Modifier le taux</string>
+    <string name="set_rate">Définir le taux</string>
+    <string name="section_budget_cycle">Budget et cycle</string>
+    <string name="section_language_input">Langue et saisie</string>
+    <string name="section_privacy_security">Confidentialité et sécurité</string>
+    <string name="section_local_backup">Sauvegarde locale</string>
+    <string name="default_currency">Devise par défaut</string>
+    <string name="reset_day">Jour de réinitialisation</string>
+    <string name="category_budgets">Budgets par catégorie</string>
+    <string name="display_language">Langue d\'affichage</string>
+    <string name="voice_language">Langue vocale</string>
+    <string name="autocorrect_keywords">Correction automatique</string>
+    <string name="autocorrect_subtitle">Corriger les fautes mineures</string>
+    <string name="biometric_lock">Verrouillage biométrique</string>
+    <string name="biometric_lock_subtitle">Empreinte ou code PIN</string>
+    <string name="export_csv">Exporter CSV</string>
+    <string name="import_csv">Importer CSV</string>
     <string name="app_lock_title">Déverrouiller meBudget</string>
-    <string name="app_lock_subtitle">Authentifiez-vous pour accéder à votre budget hors ligne</string>
-    <string name="ui_placeholder_notice">Modèle prêt — en attente du design UI.</string>
+    <string name="app_lock_subtitle">Authentifiez-vous pour accéder à votre budget local</string>
 </resources>

@@ -16,25 +16,6 @@ data class BillingCycle(
 object BillingCycleHelper {
     private val keyFormatter = DateTimeFormatter.ofPattern("yyyy-MM")
 
-    fun currentCycle(
-        resetDay: Int,
-        now: LocalDate = LocalDate.now(),
-        zoneId: ZoneId = ZoneId.systemDefault()
-    ): BillingCycle {
-        val safeDay = resetDay.coerceIn(1, 28)
-        val startDate = if (now.dayOfMonth >= safeDay) {
-            now.withDayOfMonth(safeDay)
-        } else {
-            now.minusMonths(1).withDayOfMonth(safeDay)
-        }
-        val endDate = startDate.plusMonths(1)
-        return BillingCycle(
-            cycleKey = startDate.format(keyFormatter),
-            startMillis = startDate.atStartOfDay(zoneId).toInstant().toEpochMilli(),
-            endMillis = endDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
-        )
-    }
-
     /** Returns the current cycle followed by previous cycles (most recent first). */
     fun recentCycles(
         resetDay: Int,

@@ -1,15 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">meBudget</string>
-    <string name="nav_home">Inicio</string>
+    <string name="nav_home">Registro</string>
     <string name="nav_summary">Resumen</string>
-    <string name="nav_templates">Plantillas</string>
     <string name="nav_settings">Ajustes</string>
-    <string name="quick_entry_hint">ej. 450 almuerzo uni</string>
+    <string name="quick_entry_hint">Monto y nota…</string>
     <string name="action_save">Guardar</string>
+    <string name="action_edit">Editar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_confirm">Confirmar</string>
+    <string name="action_add_budget">Añadir presupuesto</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="spent_this_cycle">Gastado en este ciclo</string>
+    <string name="today">Hoy</string>
+    <string name="monthly_summary">Resumen mensual</string>
+    <string name="everything_budget_net">Saldo neto restante</string>
+    <string name="expenses">Gastos</string>
+    <string name="allowances">Asignaciones</string>
+    <string name="categories">Categorías</string>
+    <string name="manage_templates">Gestionar plantillas</string>
+    <string name="update_rate">Actualizar tipo</string>
+    <string name="set_rate">Definir tipo</string>
+    <string name="section_budget_cycle">Presupuesto y ciclo</string>
+    <string name="section_language_input">Idioma y entrada</string>
+    <string name="section_privacy_security">Privacidad y seguridad</string>
+    <string name="section_local_backup">Copia local</string>
+    <string name="default_currency">Moneda predeterminada</string>
+    <string name="reset_day">Día de reinicio</string>
+    <string name="category_budgets">Presupuestos por categoría</string>
+    <string name="display_language">Idioma de pantalla</string>
+    <string name="voice_language">Idioma de voz</string>
+    <string name="autocorrect_keywords">Autocorregir palabras</string>
+    <string name="autocorrect_subtitle">Corrige errores tipográficos</string>
+    <string name="biometric_lock">Bloqueo biométrico</string>
+    <string name="biometric_lock_subtitle">Huella o PIN del dispositivo</string>
+    <string name="export_csv">Exportar CSV</string>
+    <string name="import_csv">Importar CSV</string>
     <string name="app_lock_title">Desbloquear meBudget</string>
-    <string name="app_lock_subtitle">Autentícate para ver tu presupuesto sin conexión</string>
-    <string name="ui_placeholder_notice">Plantilla lista — esperando diseño de UI.</string>
+    <string name="app_lock_subtitle">Autentícate para ver tu presupuesto local</string>
 </resources>

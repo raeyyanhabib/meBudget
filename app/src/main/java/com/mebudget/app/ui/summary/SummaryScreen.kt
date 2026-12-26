@@ -2,6 +2,7 @@ package com.mebudget.app.ui.summary
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
+import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.ui.CategorySpendSummary
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetUiState
@@ -47,6 +49,7 @@ fun SummaryScreen(
     onSelectCycleKey: (String) -> Unit,
     onOpenExchangeRateDialog: (String) -> Unit,
     onAddBudgetClick: () -> Unit,
+    onEditCategoryClick: (CategoryEntity) -> Unit,
     onManageTemplatesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -338,7 +341,8 @@ fun SummaryScreen(
                                 CategoryProgressRow(
                                     summary = summary,
                                     defaultCurrency = defaultCurrency,
-                                    useAlternateBar = index % 2 == 1
+                                    useAlternateBar = index % 2 == 1,
+                                    onClick = { onEditCategoryClick(summary.category) }
                                 )
                             }
                         }
@@ -353,7 +357,8 @@ fun SummaryScreen(
 private fun CategoryProgressRow(
     summary: CategorySpendSummary,
     defaultCurrency: String,
-    useAlternateBar: Boolean
+    useAlternateBar: Boolean,
+    onClick: () -> Unit
 ) {
     val cap = summary.category.monthlyLimit
     val spent = summary.spentInDefaultCurrency
@@ -364,7 +369,13 @@ private fun CategoryProgressRow(
     }
     val overCap = cap != null && cap > 0.0 && spent > cap
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

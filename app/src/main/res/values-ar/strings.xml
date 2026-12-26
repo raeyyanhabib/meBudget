@@ -1,15 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">meBudget</string>
-    <string name="nav_home">الرئيسية</string>
-    <string name="nav_summary">الملخص</string>
-    <string name="nav_templates">القوالب</string>
+    <string name="nav_home">تسجيل</string>
+    <string name="nav_summary">الميزانية</string>
     <string name="nav_settings">الإعدادات</string>
-    <string name="quick_entry_hint">مثال: 450 غداء جامعة</string>
+    <string name="quick_entry_hint">أدخل المبلغ والملاحظة…</string>
     <string name="action_save">حفظ</string>
+    <string name="action_edit">تعديل</string>
     <string name="action_cancel">إلغاء</string>
     <string name="action_confirm">تأكيد</string>
+    <string name="action_add_budget">إضافة ميزانية</string>
+    <string name="action_delete">حذف</string>
+    <string name="spent_this_cycle">المصروف في هذه الدورة</string>
+    <string name="today">اليوم</string>
+    <string name="monthly_summary">الملخص الشهري</string>
+    <string name="everything_budget_net">صافي الميزانية المتبقي</string>
+    <string name="expenses">المصروفات</string>
+    <string name="allowances">المخصصات</string>
+    <string name="categories">الفئات</string>
+    <string name="manage_templates">إدارة القوالب</string>
+    <string name="update_rate">تحديث السعر</string>
+    <string name="set_rate">تحديد السعر</string>
+    <string name="section_budget_cycle">الميزانية والدورة</string>
+    <string name="section_language_input">اللغة والإدخال</string>
+    <string name="section_privacy_security">الخصوصية والأمان</string>
+    <string name="section_local_backup">النسخ الاحتياطي المحلي</string>
+    <string name="default_currency">العملة الافتراضية</string>
+    <string name="reset_day">يوم التصفير</string>
+    <string name="category_budgets">ميزانيات الفئات</string>
+    <string name="display_language">لغة العرض</string>
+    <string name="voice_language">لغة الصوت</string>
+    <string name="autocorrect_keywords">تصحيح الكلمات تلقائياً</string>
+    <string name="autocorrect_subtitle">تصحيح الأخطاء الإملائية البسيطة</string>
+    <string name="biometric_lock">القفل البيومتري</string>
+    <string name="biometric_lock_subtitle">بصمة الإصبع أو رمز الجهاز</string>
+    <string name="export_csv">تصدير CSV</string>
+    <string name="import_csv">استيراد CSV</string>
     <string name="app_lock_title">فتح meBudget</string>
-    <string name="app_lock_subtitle">تحقق من هويتك لعرض ميزانيتك دون إنترنت</string>
-    <string name="ui_placeholder_notice">الهيكل الأساسي جاهز — بانتظار تصميم الواجهة.</string>
+    <string name="app_lock_subtitle">تحقق من هويتك لعرض ميزانيتك المحلية</string>
 </resources>

@@ -13,6 +13,7 @@ import com.mebudget.app.domain.cycle.BillingCycle
 import com.mebudget.app.domain.cycle.BillingCycleHelper
 import com.mebudget.app.domain.parser.ParsedTransaction
 import com.mebudget.app.domain.parser.TransactionParser
+import com.mebudget.app.util.AppLogger
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDate
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,7 +37,9 @@ data class EditableDraft(
     val currencyCode: String,
     val categoryId: Int?,
     val note: String,
-    val rawText: String
+    val rawText: String,
+    val existingTransactionId: Int? = null,
+    val existingTimestamp: Long? = null
 )
 
 data class CategorySpendSummary(
@@ -68,7 +70,6 @@ data class MeBudgetUiState(
     val selectedCycleCategorySpends: List<CategorySpendSummary> = emptyList(),
     val selectedCycleForeignCurrencies: List<String> = emptyList(),
     val selectedCycleRates: Map<String, Double> = emptyMap(),
-    val missingRateCurrencies: List<String> = emptyList(),
 
     // Quick entry & voice
     val entryInput: String = "",
@@ -105,6 +106,7 @@ private data class CycleDataSnapshot(
     val selectedCycle: BillingCycle,
     val recentCyclesOldestFirst: List<BillingCycle>,
     val currentTransactions: List<TransactionEntity>,
+    val currentRates: List<ExchangeRateEntity>,
     val selectedTransactions: List<TransactionEntity>,
     val selectedRates: List<ExchangeRateEntity>
 )
@@ -126,14 +128,16 @@ class MeBudgetViewModel(
     }.flatMapLatest { (currentCycle, selectedCycle, oldestFirst) ->
         combine(
             container.transactionDao.observeByRange(currentCycle.startMillis, currentCycle.endMillis),
+            container.exchangeRateDao.observeRatesForCycle(currentCycle.cycleKey),
             container.transactionDao.observeByRange(selectedCycle.startMillis, selectedCycle.endMillis),
             container.exchangeRateDao.observeRatesForCycle(selectedCycle.cycleKey)
-        ) { currentTxs, selectedTxs, selectedRates ->
+        ) { currentTxs, currentRates, selectedTxs, selectedRates ->
             CycleDataSnapshot(
                 currentCycle = currentCycle,
                 selectedCycle = selectedCycle,
                 recentCyclesOldestFirst = oldestFirst,
                 currentTransactions = currentTxs,
+                currentRates = currentRates,
                 selectedTransactions = selectedTxs,
                 selectedRates = selectedRates
             )
@@ -148,6 +152,7 @@ class MeBudgetViewModel(
     ) { settings, categories, cycleData, ui ->
         val categoriesById = categories.associateBy { it.id }
         val defaultCurrency = settings.defaultCurrency
+        val currentRatesMap = cycleData.currentRates.associate { it.fromCurrency to it.toDefaultRate }
         val selectedRatesMap = cycleData.selectedRates.associate { it.fromCurrency to it.toDefaultRate }
 
         fun convertAmount(tx: TransactionEntity, rates: Map<String, Double>): Double =
@@ -160,10 +165,10 @@ class MeBudgetViewModel(
         // Current cycle totals (Home screen)
         val currentSpent = cycleData.currentTransactions
             .filter { it.type == "EXPENSE" }
-            .sumOf { convertAmount(it, selectedRatesMap) }
+            .sumOf { convertAmount(it, currentRatesMap) }
         val currentAllowances = cycleData.currentTransactions
             .filter { it.type == "ALLOWANCE" }
-            .sumOf { convertAmount(it, selectedRatesMap) }
+            .sumOf { convertAmount(it, currentRatesMap) }
 
         val zoneId = ZoneId.systemDefault()
         val todayStartMillis = LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant().toEpochMilli()
@@ -182,7 +187,6 @@ class MeBudgetViewModel(
             .filter { !it.equals(defaultCurrency, ignoreCase = true) }
             .distinct()
             .sorted()
-        val missingRates = foreignCurrencies.filter { !selectedRatesMap.containsKey(it) }
 
         val spendByCategory = mutableMapOf<Int, Double>()
         for (tx in cycleData.selectedTransactions) {
@@ -233,7 +237,6 @@ class MeBudgetViewModel(
             selectedCycleCategorySpends = categorySummaries,
             selectedCycleForeignCurrencies = foreignCurrencies,
             selectedCycleRates = selectedRatesMap,
-            missingRateCurrencies = missingRates,
             entryInput = ui.entryInput,
             parsedPreview = parsedPreview,
             isListening = ui.isListening,
@@ -254,12 +257,14 @@ class MeBudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             if (container.categoryDao.getAll().isEmpty()) {
                 container.categoryDao.insertAll(MeBudgetDatabase.DEFAULT_CATEGORIES)
+                AppLogger.action("seed_default_categories", "count=${MeBudgetDatabase.DEFAULT_CATEGORIES.size}")
             }
             container.settingsDataStore.recordFirstLaunchDayIfUnset(LocalDate.now().dayOfMonth)
         }
     }
 
     fun selectTab(tab: AppTab) {
+        AppLogger.action("tab_selected", "tab=${tab.name}")
         transientState.value = transientState.value.copy(
             activeTab = tab,
             showTemplatesScreen = false
@@ -267,10 +272,12 @@ class MeBudgetViewModel(
     }
 
     fun openTemplatesScreen() {
+        AppLogger.action("open_templates")
         transientState.value = transientState.value.copy(showTemplatesScreen = true)
     }
 
     fun closeTemplatesScreen() {
+        AppLogger.action("close_templates")
         transientState.value = transientState.value.copy(showTemplatesScreen = false)
     }
 
@@ -279,6 +286,7 @@ class MeBudgetViewModel(
         val indexFromOldest = current.indexOfFirst { it.cycleKey == cycleKey }
         if (indexFromOldest >= 0) {
             val offsetFromNewest = (current.lastIndex - indexFromOldest).coerceAtLeast(0)
+            AppLogger.action("cycle_selected", "cycle=$cycleKey offset=$offsetFromNewest")
             transientState.value = transientState.value.copy(selectedCycleOffset = offsetFromNewest)
         }
     }
@@ -295,6 +303,7 @@ class MeBudgetViewModel(
     }
 
     fun onVoiceFinalResult(transcript: String) {
+        AppLogger.action("voice_final_applied", "chars=${transcript.trim().length}")
         transientState.value = transientState.value.copy(
             isListening = false,
             partialVoiceText = "",
@@ -304,6 +313,7 @@ class MeBudgetViewModel(
 
     fun openEditDraftFromPreview() {
         val preview = uiState.value.parsedPreview ?: return
+        AppLogger.action("preview_edit_open", "type=${preview.type} currency=${preview.currencyCode}")
         transientState.value = transientState.value.copy(
             editingDraft = EditableDraft(
                 type = preview.type,
@@ -316,7 +326,24 @@ class MeBudgetViewModel(
         )
     }
 
+    fun openEditTransactionDialog(tx: TransactionEntity) {
+        AppLogger.action("transaction_edit_open", "id=${tx.id} type=${tx.type}")
+        transientState.value = transientState.value.copy(
+            editingDraft = EditableDraft(
+                type = tx.type,
+                amount = tx.amount,
+                currencyCode = tx.currencyCode,
+                categoryId = tx.categoryId,
+                note = tx.note,
+                rawText = tx.rawText,
+                existingTransactionId = tx.id,
+                existingTimestamp = tx.timestamp
+            )
+        )
+    }
+
     fun dismissEditDraft() {
+        AppLogger.action("edit_draft_dismiss")
         transientState.value = transientState.value.copy(editingDraft = null)
     }
 
@@ -324,10 +351,12 @@ class MeBudgetViewModel(
         val preview = uiState.value.parsedPreview ?: return
         val amount = preview.amount
         if (amount == null || amount <= 0.0) {
+            AppLogger.warn("savePreviewEntry rejected: invalid amount")
             showMessage("Enter a valid amount to save.")
             return
         }
         val raw = uiState.value.entryInput.trim()
+        AppLogger.action("preview_save_click", "type=${preview.type} currency=${preview.currencyCode}")
         commitTransaction(
             type = preview.type,
             amount = amount,
@@ -340,18 +369,42 @@ class MeBudgetViewModel(
 
     fun saveEditedDraft(draft: EditableDraft) {
         if (draft.amount <= 0.0) {
+            AppLogger.warn("saveEditedDraft rejected: invalid amount")
             showMessage("Enter a valid amount.")
             return
         }
         transientState.value = transientState.value.copy(editingDraft = null)
-        commitTransaction(
-            type = draft.type,
-            amount = draft.amount,
-            currencyCode = draft.currencyCode,
-            categoryId = draft.categoryId,
-            rawText = draft.rawText.ifBlank { draft.note },
-            note = draft.note.ifBlank { draft.rawText }
-        )
+        val existingId = draft.existingTransactionId
+        if (existingId != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                container.transactionDao.update(
+                    TransactionEntity(
+                        id = existingId,
+                        type = draft.type,
+                        amount = draft.amount,
+                        currencyCode = draft.currencyCode.uppercase(),
+                        categoryId = draft.categoryId,
+                        rawText = draft.rawText.ifBlank { draft.note },
+                        note = draft.note.ifBlank { draft.rawText },
+                        timestamp = draft.existingTimestamp ?: System.currentTimeMillis()
+                    )
+                )
+                AppLogger.action("transaction_updated", "id=$existingId type=${draft.type} currency=${draft.currencyCode}")
+                withContext(Dispatchers.Main) {
+                    showMessage("Entry updated")
+                }
+            }
+        } else {
+            AppLogger.action("draft_save_new", "type=${draft.type} currency=${draft.currencyCode}")
+            commitTransaction(
+                type = draft.type,
+                amount = draft.amount,
+                currencyCode = draft.currencyCode,
+                categoryId = draft.categoryId,
+                rawText = draft.rawText.ifBlank { draft.note },
+                note = draft.note.ifBlank { draft.rawText }
+            )
+        }
     }
 
     private fun commitTransaction(
@@ -363,7 +416,7 @@ class MeBudgetViewModel(
         note: String
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            container.transactionDao.insert(
+            val insertedId = container.transactionDao.insert(
                 TransactionEntity(
                     type = type,
                     amount = amount,
@@ -374,6 +427,7 @@ class MeBudgetViewModel(
                     timestamp = System.currentTimeMillis()
                 )
             )
+            AppLogger.action("transaction_saved", "id=$insertedId type=$type currency=${currencyCode.uppercase()}")
             withContext(Dispatchers.Main) {
                 transientState.value = transientState.value.copy(
                     entryInput = "",
@@ -386,6 +440,7 @@ class MeBudgetViewModel(
     fun deleteTransaction(tx: TransactionEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             container.transactionDao.delete(tx)
+            AppLogger.action("transaction_deleted", "id=${tx.id} type=${tx.type}")
             withContext(Dispatchers.Main) {
                 showMessage("Entry removed")
             }
@@ -393,6 +448,7 @@ class MeBudgetViewModel(
     }
 
     fun openAddBudgetDialog() {
+        AppLogger.action("budget_add_dialog_open")
         transientState.value = transientState.value.copy(
             showAddBudgetDialog = true,
             editingCategory = null
@@ -400,6 +456,7 @@ class MeBudgetViewModel(
     }
 
     fun openEditCategoryDialog(category: CategoryEntity) {
+        AppLogger.action("category_edit_dialog_open", "id=${category.id}")
         transientState.value = transientState.value.copy(
             showAddBudgetDialog = true,
             editingCategory = category
@@ -407,6 +464,7 @@ class MeBudgetViewModel(
     }
 
     fun dismissCategoryDialog() {
+        AppLogger.action("category_dialog_dismiss")
         transientState.value = transientState.value.copy(
             showAddBudgetDialog = false,
             editingCategory = null
@@ -422,6 +480,7 @@ class MeBudgetViewModel(
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
+            AppLogger.warn("upsertCategory rejected: empty name")
             showMessage("Category name is required.")
             return
         }
@@ -441,9 +500,11 @@ class MeBudgetViewModel(
                 colorHex = colorHex
             )
             if (existingId == null) {
-                container.categoryDao.insert(entity)
+                val id = container.categoryDao.insert(entity)
+                AppLogger.action("category_created", "id=$id name=$cleanName")
             } else {
                 container.categoryDao.update(entity)
+                AppLogger.action("category_updated", "id=$existingId name=$cleanName")
             }
             withContext(Dispatchers.Main) {
                 transientState.value = transientState.value.copy(
@@ -458,6 +519,7 @@ class MeBudgetViewModel(
     fun deleteCategory(category: CategoryEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             container.categoryDao.delete(category)
+            AppLogger.action("category_deleted", "id=${category.id} name=${category.name}")
             withContext(Dispatchers.Main) {
                 showMessage("Deleted \"${category.name}\"")
             }
@@ -465,10 +527,12 @@ class MeBudgetViewModel(
     }
 
     fun openExchangeRateDialog(fromCurrency: String) {
+        AppLogger.action("exchange_rate_dialog_open", "from=$fromCurrency cycle=${uiState.value.selectedCycleKey}")
         transientState.value = transientState.value.copy(exchangeRatePromptCurrency = fromCurrency)
     }
 
     fun dismissExchangeRateDialog() {
+        AppLogger.action("exchange_rate_dialog_dismiss")
         transientState.value = transientState.value.copy(exchangeRatePromptCurrency = null)
     }
 
@@ -483,6 +547,7 @@ class MeBudgetViewModel(
                     toDefaultRate = rate
                 )
             )
+            AppLogger.action("exchange_rate_saved", "cycle=$cycleKey from=${fromCurrency.uppercase()}")
             withContext(Dispatchers.Main) {
                 transientState.value = transientState.value.copy(
                     exchangeRatePromptCurrency = null,
@@ -495,6 +560,7 @@ class MeBudgetViewModel(
     fun updateDefaultCurrency(currencyCode: String) {
         viewModelScope.launch {
             container.settingsDataStore.setDefaultCurrency(currencyCode)
+            AppLogger.action("setting_default_currency", "currency=$currencyCode")
             showMessage("Default currency set to $currencyCode")
         }
     }
@@ -503,6 +569,7 @@ class MeBudgetViewModel(
         viewModelScope.launch {
             container.settingsDataStore.setCycleResetDay(day)
             container.settingsDataStore.setMidMonthPromptHandled(true)
+            AppLogger.action("setting_reset_day", "day=$day")
             showMessage("Cycle resets on the ${Formatters.formatOrdinalDay(day)}")
         }
     }
@@ -511,18 +578,21 @@ class MeBudgetViewModel(
         viewModelScope.launch {
             container.settingsDataStore.setCycleResetDay(1)
             container.settingsDataStore.setMidMonthPromptHandled(true)
+            AppLogger.action("mid_month_prompt_keep_first")
         }
     }
 
     fun updateUiLanguage(tag: String) {
         viewModelScope.launch {
             container.settingsDataStore.setUiLanguageTag(tag)
+            AppLogger.action("setting_ui_language", "tag=$tag")
         }
     }
 
     fun updateVoiceLanguage(tag: String) {
         viewModelScope.launch {
             container.settingsDataStore.setVoiceLanguageTag(tag)
+            AppLogger.action("setting_voice_language", "tag=$tag")
             showMessage("Voice language updated")
         }
     }
@@ -530,12 +600,14 @@ class MeBudgetViewModel(
     fun setAutocorrectEnabled(enabled: Boolean) {
         viewModelScope.launch {
             container.settingsDataStore.setAutocorrectEnabled(enabled)
+            AppLogger.action("setting_autocorrect", "enabled=$enabled")
         }
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
         viewModelScope.launch {
             container.settingsDataStore.setAppLockEnabled(enabled)
+            AppLogger.action("setting_app_lock", "enabled=$enabled")
         }
     }
 
@@ -547,10 +619,12 @@ class MeBudgetViewModel(
                 container.csvExporter.export(transactions, categoriesById, outputStream)
                 transactions.size
             }.onSuccess { count ->
+                AppLogger.action("csv_export_success", "rows=$count")
                 withContext(Dispatchers.Main) {
                     showMessage("Exported $count entries to CSV")
                 }
             }.onFailure { err ->
+                AppLogger.error("CSV export failed", err)
                 withContext(Dispatchers.Main) {
                     showMessage("Export failed: ${err.localizedMessage ?: "unknown error"}")
                 }
@@ -563,6 +637,10 @@ class MeBudgetViewModel(
             runCatching {
                 container.csvImporter.import(inputStream)
             }.onSuccess { result ->
+                AppLogger.action(
+                    "csv_import_success",
+                    "imported=${result.importedCount} skipped=${result.skippedDuplicates} createdCategories=${result.createdCategories}"
+                )
                 withContext(Dispatchers.Main) {
                     showMessage(
                         "Imported ${result.importedCount} entries" +
@@ -570,6 +648,7 @@ class MeBudgetViewModel(
                     )
                 }
             }.onFailure { err ->
+                AppLogger.error("CSV import failed", err)
                 withContext(Dispatchers.Main) {
                     showMessage("Import failed: ${err.localizedMessage ?: "invalid CSV"}")
                 }

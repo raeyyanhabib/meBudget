@@ -2,6 +2,7 @@ package com.mebudget.app.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -67,6 +67,7 @@ fun HomeScreen(
     onCancelVoiceClick: () -> Unit,
     onEditPreviewClick: () -> Unit,
     onSavePreviewClick: () -> Unit,
+    onEditTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
     onSwitchToMidMonthCycle: (Int) -> Unit,
     onKeepFirstOfMonthCycle: () -> Unit,
@@ -280,6 +281,7 @@ fun HomeScreen(
                                 TodayTransactionRow(
                                     transaction = tx,
                                     category = tx.categoryId?.let { uiState.categoriesById[it] },
+                                    onClick = { onEditTransaction(tx) },
                                     onDelete = { onDeleteTransaction(tx) }
                                 )
                                 if (index < uiState.todayTransactions.lastIndex) {
@@ -413,6 +415,7 @@ private fun QuickEntryInputRow(
 private fun TodayTransactionRow(
     transaction: TransactionEntity,
     category: CategoryEntity?,
+    onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
     val isAllowance = transaction.type == "ALLOWANCE"
@@ -433,6 +436,7 @@ private fun TodayTransactionRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
+            .clickable(onClick = onClick)
             .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)

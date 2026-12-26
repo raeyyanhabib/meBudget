@@ -3,6 +3,7 @@ package com.mebudget.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +62,7 @@ import com.mebudget.app.ui.summary.SummaryScreen
 import com.mebudget.app.ui.templates.TemplatesScreen
 import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetTheme
+import com.mebudget.app.util.AppLogger
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -77,11 +79,14 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var voiceManager: OnDeviceVoiceManager
     private var appUnlocked by mutableStateOf(true)
+    private var isAppLockEnabled = false
+    private var suppressNextAutoLock = false
     private var lockPromptActive = false
 
     private val recordAudioLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        AppLogger.action("record_audio_permission_result", "granted=$granted")
         if (granted) {
             startVoiceCapture()
         } else {
@@ -92,7 +97,11 @@ class MainActivity : AppCompatActivity() {
     private val exportCsvLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
-        if (uri == null) return@registerForActivityResult
+        if (uri == null) {
+            AppLogger.action("csv_export_cancelled")
+            return@registerForActivityResult
+        }
+        AppLogger.action("csv_export_uri_selected")
         contentResolver.openOutputStream(uri)?.let { outputStream ->
             viewModel.exportCsv(outputStream)
         } ?: viewModel.showMessage("Could not open destination file.")
@@ -101,7 +110,11 @@ class MainActivity : AppCompatActivity() {
     private val importCsvLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri == null) return@registerForActivityResult
+        if (uri == null) {
+            AppLogger.action("csv_import_cancelled")
+            return@registerForActivityResult
+        }
+        AppLogger.action("csv_import_uri_selected")
         contentResolver.openInputStream(uri)?.let { inputStream ->
             viewModel.importCsv(inputStream)
         } ?: viewModel.showMessage("Could not read selected CSV file.")
@@ -115,7 +128,8 @@ class MainActivity : AppCompatActivity() {
             context = this,
             onPartialResult = { partial -> viewModel.setVoiceListening(true, partial) },
             onFinalResult = { finalText -> viewModel.onVoiceFinalResult(finalText) },
-            onError = {
+            onError = { errorCode ->
+                AppLogger.warn("Voice capture failed errorCode=$errorCode")
                 viewModel.setVoiceListening(false, "")
                 viewModel.showMessage("Offline voice unavailable. Check Voice language in Settings.")
             }
@@ -123,7 +137,8 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             val initialSettings = (application as MeBudgetApp).container.settingsDataStore.settingsFlow.first()
-            if (initialSettings.appLockEnabled) {
+            isAppLockEnabled = initialSettings.appLockEnabled
+            if (isAppLockEnabled && AppLockManager.canAuthenticate(this@MainActivity)) {
                 appUnlocked = false
                 triggerBiometricUnlock()
             }
@@ -134,10 +149,26 @@ class MainActivity : AppCompatActivity() {
                 val uiState by viewModel.uiState.collectAsState()
                 val snackbarHostState = remember { SnackbarHostState() }
 
+                LaunchedEffect(uiState.settings.appLockEnabled) {
+                    isAppLockEnabled = uiState.settings.appLockEnabled
+                }
+
                 LaunchedEffect(uiState.statusMessage) {
                     val msg = uiState.statusMessage ?: return@LaunchedEffect
                     snackbarHostState.showSnackbar(msg)
                     viewModel.clearMessage()
+                }
+
+                BackHandler(
+                    enabled = appUnlocked && (uiState.showTemplatesScreen || uiState.activeTab != AppTab.LOG)
+                ) {
+                    if (uiState.showTemplatesScreen) {
+                        AppLogger.action("system_back_close_templates")
+                        viewModel.closeTemplatesScreen()
+                    } else if (uiState.activeTab != AppTab.LOG) {
+                        AppLogger.action("system_back_to_log")
+                        viewModel.selectTab(AppTab.LOG)
+                    }
                 }
 
                 if (!appUnlocked) {
@@ -177,13 +208,18 @@ class MainActivity : AppCompatActivity() {
                                     onAddBudgetClick = { viewModel.openAddBudgetDialog() },
                                     onEntryInputChange = { viewModel.onEntryInputChange(it) },
                                     onStartVoiceClick = { requestVoiceWithPermission() },
-                                    onConfirmVoiceClick = { voiceManager.stopAndFinalize() },
+                                    onConfirmVoiceClick = {
+                                        AppLogger.action("voice_manual_confirm_click")
+                                        voiceManager.stopAndFinalize()
+                                    },
                                     onCancelVoiceClick = {
+                                        AppLogger.action("voice_cancel_click")
                                         voiceManager.destroy()
                                         viewModel.setVoiceListening(false, "")
                                     },
                                     onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
                                     onSavePreviewClick = { viewModel.savePreviewEntry() },
+                                    onEditTransaction = { viewModel.openEditTransactionDialog(it) },
                                     onDeleteTransaction = { viewModel.deleteTransaction(it) },
                                     onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
                                     onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
@@ -195,6 +231,7 @@ class MainActivity : AppCompatActivity() {
                                     onSelectCycleKey = { viewModel.selectCycleKey(it) },
                                     onOpenExchangeRateDialog = { viewModel.openExchangeRateDialog(it) },
                                     onAddBudgetClick = { viewModel.openAddBudgetDialog() },
+                                    onEditCategoryClick = { viewModel.openEditCategoryDialog(it) },
                                     onManageTemplatesClick = { viewModel.openTemplatesScreen() },
                                     modifier = contentModifier
                                 )
@@ -213,13 +250,23 @@ class MainActivity : AppCompatActivity() {
                                     onSelectVoiceLanguage = { viewModel.updateVoiceLanguage(it) },
                                     onToggleAutocorrect = { viewModel.setAutocorrectEnabled(it) },
                                     onToggleAppLock = { enabled ->
-                                        viewModel.setAppLockEnabled(enabled)
-                                        if (enabled) appUnlocked = true
+                                        if (enabled && !AppLockManager.canAuthenticate(this@MainActivity)) {
+                                            AppLogger.warn("App lock toggle rejected: no biometric or screen lock configured")
+                                            viewModel.showMessage("Set up fingerprint or screen lock in Android Settings first.")
+                                        } else {
+                                            isAppLockEnabled = enabled
+                                            viewModel.setAppLockEnabled(enabled)
+                                            if (enabled) appUnlocked = true
+                                        }
                                     },
                                     onExportCsvClick = {
+                                        AppLogger.action("csv_export_click")
+                                        suppressNextAutoLock = true
                                         exportCsvLauncher.launch("meBudget-${LocalDate.now()}.csv")
                                     },
                                     onImportCsvClick = {
+                                        AppLogger.action("csv_import_click")
+                                        suppressNextAutoLock = true
                                         importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
                                     },
                                     modifier = contentModifier
@@ -265,7 +312,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        val wasSuppressed = suppressNextAutoLock
+        suppressNextAutoLock = false
+        if (isAppLockEnabled && !appUnlocked && !wasSuppressed) {
+            triggerBiometricUnlock()
+        }
+    }
+
+    override fun onStop() {
+        if (isAppLockEnabled && !isChangingConfigurations && !suppressNextAutoLock) {
+            AppLogger.action("app_auto_locked_on_background")
+            appUnlocked = false
+        }
+        super.onStop()
+    }
+
     private fun requestVoiceWithPermission() {
+        AppLogger.action("voice_button_click")
         val granted = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.RECORD_AUDIO
@@ -273,6 +338,7 @@ class MainActivity : AppCompatActivity() {
         if (granted) {
             startVoiceCapture()
         } else {
+            suppressNextAutoLock = true
             recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -285,6 +351,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun triggerBiometricUnlock() {
         if (lockPromptActive) return
+        if (!AppLockManager.canAuthenticate(this)) {
+            appUnlocked = true
+            return
+        }
         lockPromptActive = true
         AppLockManager.authenticate(
             activity = this,

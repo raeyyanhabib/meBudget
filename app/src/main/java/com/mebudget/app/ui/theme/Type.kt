@@ -115,14 +115,6 @@ object MeBudgetMonoStyles {
         fontFeatureSettings = "tnum"
     )
 
-    val monoMediumBold = TextStyle(
-        fontFamily = IbmPlexMonoFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        fontFeatureSettings = "tnum"
-    )
-
     val monoSmall = TextStyle(
         fontFamily = IbmPlexMonoFontFamily,
         fontWeight = FontWeight.Normal,

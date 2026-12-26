@@ -22,7 +22,6 @@ data class UserSettings(
     val voiceLanguageTag: String = "en-US",
     val autocorrectEnabled: Boolean = true,
     val appLockEnabled: Boolean = false,
-    val onboardingComplete: Boolean = false,
     val firstLaunchDayOfMonth: Int? = null,
     val midMonthPromptHandled: Boolean = false
 )
@@ -36,7 +35,6 @@ class SettingsDataStore(private val context: Context) {
         val VOICE_LANGUAGE_TAG = stringPreferencesKey("voice_language_tag")
         val AUTOCORRECT_ENABLED = booleanPreferencesKey("autocorrect_enabled")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
-        val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val FIRST_LAUNCH_DAY = intPreferencesKey("first_launch_day_of_month")
         val MID_MONTH_PROMPT_HANDLED = booleanPreferencesKey("mid_month_prompt_handled")
     }
@@ -49,7 +47,6 @@ class SettingsDataStore(private val context: Context) {
             voiceLanguageTag = prefs[Keys.VOICE_LANGUAGE_TAG] ?: "en-US",
             autocorrectEnabled = prefs[Keys.AUTOCORRECT_ENABLED] ?: true,
             appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
-            onboardingComplete = prefs[Keys.ONBOARDING_COMPLETE] ?: false,
             firstLaunchDayOfMonth = prefs[Keys.FIRST_LAUNCH_DAY],
             midMonthPromptHandled = prefs[Keys.MID_MONTH_PROMPT_HANDLED] ?: false
         )
@@ -77,10 +74,6 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setAppLockEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.APP_LOCK_ENABLED] = enabled }
-    }
-
-    suspend fun setOnboardingComplete(complete: Boolean) {
-        context.dataStore.edit { it[Keys.ONBOARDING_COMPLETE] = complete }
     }
 
     suspend fun recordFirstLaunchDayIfUnset(dayOfMonth: Int) {

@@ -17,7 +17,6 @@ object MeBudgetIcons {
 
     private fun strokeIcon(
         name: String,
-        strokeWidth: Float = 1.85f,
         block: ImageVector.Builder.() -> Unit
     ): ImageVector = ImageVector.Builder(
         name = name,
@@ -29,11 +28,10 @@ object MeBudgetIcons {
 
     private fun ImageVector.Builder.sPath(
         strokeWidth: Float = 1.85f,
-        fillColor: Color? = null,
         block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit
     ) {
         path(
-            fill = fillColor?.let { SolidColor(it) },
+            fill = null,
             stroke = SolidColor(Color.Black),
             strokeLineWidth = strokeWidth,
             strokeLineCap = StrokeCap.Square,

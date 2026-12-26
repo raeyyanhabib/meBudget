@@ -59,7 +59,7 @@ fun EditEntryDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
-                text = "Edit entry",
+                text = if (draft.existingTransactionId != null) "Edit saved entry" else "Edit entry",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -203,7 +203,9 @@ fun EditEntryDialog(
                     contentColor = MaterialTheme.colorScheme.onSecondary
                 )
             ) {
-                Text(stringResource(R.string.action_save))
+                Text(
+                    if (draft.existingTransactionId != null) "Update" else stringResource(R.string.action_save)
+                )
             }
         },
         dismissButton = {
