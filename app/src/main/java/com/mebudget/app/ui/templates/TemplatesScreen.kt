@@ -78,7 +78,7 @@ fun TemplatesScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .padding(end = 8.dp)
-                    .size(40.dp)
+                    .size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -197,7 +197,7 @@ private fun TemplateRow(
 
         IconButton(
             onClick = onEdit,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 imageVector = MeBudgetIcons.Edit,
@@ -209,7 +209,7 @@ private fun TemplateRow(
 
         IconButton(
             onClick = onDelete,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 imageVector = MeBudgetIcons.Delete,

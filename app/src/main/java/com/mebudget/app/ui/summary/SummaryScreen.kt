@@ -150,8 +150,9 @@ private fun SubTabLabel(
 ) {
     Column(
         modifier = Modifier
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
-            .padding(top = 2.dp),
+            .padding(top = 8.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Text(
@@ -669,7 +670,7 @@ private fun LoanChecklistRow(
 
         IconButton(
             onClick = onDelete,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 imageVector = MeBudgetIcons.Delete,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,8 +25,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
@@ -99,29 +105,39 @@ fun AddEditCategoryDialog(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CategorySwatchHexes.forEach { hex ->
-                            val swatchColor = remember(hex) { parseHexColor(hex) }
-                            val isSelected = selectedColor.equals(hex, ignoreCase = true)
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .background(swatchColor, RoundedCornerShape(4.dp))
-                                    .then(
-                                        if (isSelected) {
-                                            Modifier.border(
-                                                BorderStroke(2.dp, MaterialTheme.colorScheme.secondary),
-                                                RoundedCornerShape(4.dp)
-                                            )
-                                        } else {
-                                            Modifier
+                    CategorySwatchHexes.chunked(4).forEach { rowHexes ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            rowHexes.forEach { hex ->
+                                val swatchColor = remember(hex) { parseHexColor(hex) }
+                                val isSelected = selectedColor.equals(hex, ignoreCase = true)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clickable(role = Role.RadioButton) { selectedColor = hex }
+                                        .semantics {
+                                            contentDescription = "Accent color $hex"
+                                            selected = isSelected
                                         }
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .background(swatchColor, RoundedCornerShape(4.dp))
+                                            .then(
+                                                if (isSelected) {
+                                                    Modifier.border(
+                                                        BorderStroke(2.dp, MaterialTheme.colorScheme.secondary),
+                                                        RoundedCornerShape(4.dp)
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
                                     )
-                                    .clickable { selectedColor = hex }
-                            )
+                                }
+                            }
                         }
                     }
                 }

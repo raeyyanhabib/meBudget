@@ -51,9 +51,9 @@ class CsvImporter(
                         ?: return@forEach
                     val currencyCode = columns[3].trim().uppercase()
                     if (currencyCode.isEmpty()) return@forEach
-                    val categoryName = columns[4].trim()
-                    val rawText = columns[5]
-                    val note = columns[6]
+                    val categoryName = unsanitizeFormulaPrefix(columns[4]).trim()
+                    val rawText = unsanitizeFormulaPrefix(columns[5])
+                    val note = unsanitizeFormulaPrefix(columns[6])
 
                     if (transactionDao.existsDuplicate(timestamp, amount, rawText)) {
                         skippedDuplicates++
@@ -100,6 +100,14 @@ class CsvImporter(
             createdCategories = createdCategories
         )
     }
+
+    /** Reverses [CsvExporter]'s formula-injection neutralization so restored text stays exact. */
+    private fun unsanitizeFormulaPrefix(value: String): String =
+        if (value.length >= 2 && value[0] == '\'' && value[1] in CsvExporter.FORMULA_PREFIXES) {
+            value.substring(1)
+        } else {
+            value
+        }
 
     private fun parseCsvLine(line: String): List<String> {
         val result = mutableListOf<String>()

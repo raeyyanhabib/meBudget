@@ -8,3 +8,8 @@
 
 # Biometric / AppCompat safety
 -dontwarn androidx.biometric.**
+
+# Strip verbose debug logs in Play Store release builds
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+}

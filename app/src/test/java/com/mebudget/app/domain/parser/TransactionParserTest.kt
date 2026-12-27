@@ -61,7 +61,7 @@ class TransactionParserTest {
     @Test
     fun parse_expenseWithFuzzyCategoryAndAutocorrectToggle() {
         val corrected = TransactionParser.parse(
-            input = "450 lunch univrsity",
+            input = "450 univrsity",
             defaultCurrency = "PKR",
             categories = defaultCategories,
             autocorrectEnabled = true
@@ -69,16 +69,29 @@ class TransactionParserTest {
         assertEquals("EXPENSE", corrected.type)
         assertEquals(450.0, corrected.amount!!, 0.001)
         assertEquals("University", categoryNameFor(corrected.categoryId))
-        assertEquals("450 lunch university", corrected.displayText)
+        assertEquals("450 university", corrected.displayText)
 
         val preserved = TransactionParser.parse(
-            input = "450 lunch univrsity",
+            input = "450 univrsity",
             defaultCurrency = "PKR",
             categories = defaultCategories,
             autocorrectEnabled = false
         )
         assertEquals("University", categoryNameFor(preserved.categoryId))
-        assertEquals("450 lunch univrsity", preserved.displayText)
+        assertEquals("450 univrsity", preserved.displayText)
+    }
+
+    @Test
+    fun parse_exactMatchTakesPriorityOverFuzzyMatch() {
+        val parsed = TransactionParser.parse(
+            input = "450 lunch univrsity",
+            defaultCurrency = "PKR",
+            categories = defaultCategories,
+            autocorrectEnabled = true
+        )
+        assertEquals("EXPENSE", parsed.type)
+        assertEquals(450.0, parsed.amount!!, 0.001)
+        assertEquals("Food & Dining", categoryNameFor(parsed.categoryId))
     }
 
     @Test

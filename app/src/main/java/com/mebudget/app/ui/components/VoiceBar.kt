@@ -111,7 +111,7 @@ fun VoiceBar(
 
             IconButton(
                 onClick = onCancel,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = MeBudgetIcons.Close,
@@ -125,7 +125,7 @@ fun VoiceBar(
                 onClick = onConfirm,
                 shape = RoundedCornerShape(6.dp),
                 color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

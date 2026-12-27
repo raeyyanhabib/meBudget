@@ -38,9 +38,9 @@ object MeBudgetOptions {
 }
 
 object Formatters {
-    private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
-    private val dateTimeFormatter = DateTimeFormatter.ofPattern("MMM d · h:mm a", Locale.getDefault())
-    private val shortMonthFormatter = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
+    private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a")
+    private val dateTimeFormatter = DateTimeFormatter.ofPattern("MMM d · h:mm a")
+    private val shortMonthFormatter = DateTimeFormatter.ofPattern("MMM")
 
     fun formatMoney(
         amount: Double,
@@ -70,15 +70,21 @@ object Formatters {
     }
 
     fun formatTime(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
-        Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalTime().format(timeFormatter)
+        Instant.ofEpochMilli(epochMillis)
+            .atZone(zoneId)
+            .toLocalTime()
+            .format(timeFormatter.withLocale(Locale.getDefault()))
 
     fun formatDateTime(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
-        Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDateTime().format(dateTimeFormatter)
+        Instant.ofEpochMilli(epochMillis)
+            .atZone(zoneId)
+            .toLocalDateTime()
+            .format(dateTimeFormatter.withLocale(Locale.getDefault()))
 
     fun formatCycleShortLabel(cycleKey: String): String = runCatching {
         val parts = cycleKey.split("-")
         val date = LocalDate.of(parts[0].toInt(), parts[1].toInt(), 1)
-        date.format(shortMonthFormatter)
+        date.format(shortMonthFormatter.withLocale(Locale.getDefault()))
     }.getOrDefault(cycleKey)
 
     fun formatOrdinalDay(day: Int): String {
