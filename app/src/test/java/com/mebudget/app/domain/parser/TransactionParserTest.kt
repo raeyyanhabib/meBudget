@@ -150,4 +150,31 @@ class TransactionParserTest {
         assertEquals(1500.0, romanUrdu.amount!!, 0.001)
         assertEquals("Ali", romanUrdu.personName)
     }
+
+    @Test
+    fun parse_multiNumberPicksPriceOverQuantityMeasurementAndTime() {
+        val cases = listOf(
+            Triple("bought 2 burgers for 900", 900.0, "PKR"),
+            Triple("2 burgers 900", 900.0, "PKR"),
+            Triple("3 samosas 150 rupees", 150.0, "PKR"),
+            Triple("200ml juice 120", 120.0, "PKR"),
+            Triple("3 liters petrol 850", 850.0, "PKR"),
+            Triple("2 kg chicken 1200", 1200.0, "PKR"),
+            Triple("at 5 pm spent 450 lunch", 450.0, "PKR"),
+            Triple("9:15 am petrol 1200", 1200.0, "PKR"),
+            Triple("2 coffees \$5", 5.0, "USD"),
+            Triple("\$5 for 2 coffees", 5.0, "USD"),
+            Triple("500 rs for 2 shirts", 500.0, "PKR")
+        )
+        cases.forEach { (input, expectedAmount, expectedCurrency) ->
+            val parsed = TransactionParser.parse(
+                input = input,
+                defaultCurrency = "PKR",
+                categories = defaultCategories,
+                autocorrectEnabled = true
+            )
+            assertEquals("Amount for: $input", expectedAmount, parsed.amount!!, 0.001)
+            assertEquals("Currency for: $input", expectedCurrency, parsed.currencyCode)
+        }
+    }
 }

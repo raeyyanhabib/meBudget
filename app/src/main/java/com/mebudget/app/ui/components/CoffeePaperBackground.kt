@@ -34,10 +34,10 @@ import kotlin.math.sin
 @Composable
 fun CoffeePaperBackground(
     modifier: Modifier = Modifier,
+    isDark: Boolean = isSystemInDarkTheme(),
     content: @Composable BoxScope.() -> Unit
 ) {
     val baseColor = MaterialTheme.colorScheme.background
-    val isDark = isSystemInDarkTheme()
     val washColor = if (isDark) CoffeeStainWashDark else CoffeeStainWashLight
     val ringColor = if (isDark) CoffeeStainRingDark else CoffeeStainRingLight
     val fiberColor = if (isDark) CoffeeStainRingDark else CoffeeStainFiberLight

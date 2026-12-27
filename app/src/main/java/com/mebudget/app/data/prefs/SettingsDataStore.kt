@@ -15,11 +15,14 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "mebudget_settings"
 )
 
+enum class AppThemeMode { SYSTEM, LIGHT, DARK }
+
 data class UserSettings(
     val defaultCurrency: String = "PKR",
     val cycleResetDay: Int = 1,
     val uiLanguageTag: String = "en-US",
     val voiceLanguageTag: String = "en-US",
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val autocorrectEnabled: Boolean = true,
     val appLockEnabled: Boolean = false,
     val onboardingComplete: Boolean = false,
@@ -34,6 +37,7 @@ class SettingsDataStore(private val context: Context) {
         val CYCLE_RESET_DAY = intPreferencesKey("cycle_reset_day")
         val UI_LANGUAGE_TAG = stringPreferencesKey("ui_language_tag")
         val VOICE_LANGUAGE_TAG = stringPreferencesKey("voice_language_tag")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val AUTOCORRECT_ENABLED = booleanPreferencesKey("autocorrect_enabled")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
@@ -47,6 +51,9 @@ class SettingsDataStore(private val context: Context) {
             cycleResetDay = (prefs[Keys.CYCLE_RESET_DAY] ?: 1).coerceIn(1, 28),
             uiLanguageTag = prefs[Keys.UI_LANGUAGE_TAG] ?: "en-US",
             voiceLanguageTag = prefs[Keys.VOICE_LANGUAGE_TAG] ?: "en-US",
+            themeMode = prefs[Keys.THEME_MODE]
+                ?.let { raw -> AppThemeMode.entries.firstOrNull { it.name == raw } }
+                ?: AppThemeMode.SYSTEM,
             autocorrectEnabled = prefs[Keys.AUTOCORRECT_ENABLED] ?: true,
             appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
             onboardingComplete = prefs[Keys.ONBOARDING_COMPLETE] ?: false,
@@ -69,6 +76,10 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setVoiceLanguageTag(tag: String) {
         context.dataStore.edit { it[Keys.VOICE_LANGUAGE_TAG] = tag }
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setAutocorrectEnabled(enabled: Boolean) {

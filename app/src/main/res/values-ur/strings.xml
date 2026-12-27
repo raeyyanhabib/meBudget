@@ -29,6 +29,7 @@
     <string name="reset_day">ری سیٹ دن</string>
     <string name="category_budgets">زمرے کے بجٹ</string>
     <string name="display_language">ڈسپلے زبان</string>
+    <string name="app_theme">ظاہری شکل</string>
     <string name="voice_language">آواز کی زبان</string>
     <string name="autocorrect_keywords">خودکار اصلاح</string>
     <string name="autocorrect_subtitle">معمولی املا کی غلطیاں درست کریں</string>

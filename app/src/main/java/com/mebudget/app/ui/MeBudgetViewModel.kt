@@ -8,6 +8,7 @@ import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.ExchangeRateEntity
 import com.mebudget.app.data.local.LoanEntity
 import com.mebudget.app.data.local.TransactionEntity
+import com.mebudget.app.data.prefs.AppThemeMode
 import com.mebudget.app.data.prefs.UserSettings
 import com.mebudget.app.domain.cycle.BillingCycle
 import com.mebudget.app.domain.cycle.BillingCycleHelper
@@ -793,6 +794,13 @@ class MeBudgetViewModel(
             container.settingsDataStore.setVoiceLanguageTag(tag)
             AppLogger.action("setting_voice_language", "tag=$tag")
             showMessage("Voice language updated")
+        }
+    }
+
+    fun updateThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            container.settingsDataStore.setThemeMode(mode)
+            AppLogger.action("setting_theme_mode", "mode=${mode.name}")
         }
     }
 

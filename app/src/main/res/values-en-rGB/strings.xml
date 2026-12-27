@@ -29,6 +29,7 @@
     <string name="reset_day">Reset day</string>
     <string name="category_budgets">Category budgets</string>
     <string name="display_language">Display language</string>
+    <string name="app_theme">Appearance</string>
     <string name="voice_language">Voice language</string>
     <string name="autocorrect_keywords">Autocorrect keywords</string>
     <string name="autocorrect_subtitle">Fix minor typos automatically</string>

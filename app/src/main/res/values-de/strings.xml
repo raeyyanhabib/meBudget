@@ -29,6 +29,7 @@
     <string name="reset_day">Starttag</string>
     <string name="category_budgets">Kategoriebudgets</string>
     <string name="display_language">Anzeigesprache</string>
+    <string name="app_theme">Erscheinungsbild</string>
     <string name="voice_language">Spracheingabe</string>
     <string name="autocorrect_keywords">Schlüsselwörter korrigieren</string>
     <string name="autocorrect_subtitle">Tippfehler automatisch beheben</string>

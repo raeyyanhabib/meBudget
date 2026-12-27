@@ -29,6 +29,7 @@
     <string name="reset_day">يوم التصفير</string>
     <string name="category_budgets">ميزانيات الفئات</string>
     <string name="display_language">لغة العرض</string>
+    <string name="app_theme">المظهر</string>
     <string name="voice_language">لغة الصوت</string>
     <string name="autocorrect_keywords">تصحيح الكلمات تلقائياً</string>
     <string name="autocorrect_subtitle">تصحيح الأخطاء الإملائية البسيطة</string>

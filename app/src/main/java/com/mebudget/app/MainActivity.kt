@@ -3,6 +3,7 @@ package com.mebudget.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +14,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +53,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.mebudget.app.data.prefs.AppThemeMode
 import com.mebudget.app.domain.security.AppLockManager
 import com.mebudget.app.domain.voice.OnDeviceVoiceManager
 import com.mebudget.app.ui.AppTab
@@ -156,8 +159,27 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContent {
-            MeBudgetTheme {
-                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val resolvedDarkTheme = when (uiState.settings.themeMode) {
+                AppThemeMode.SYSTEM -> systemDark
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+
+            LaunchedEffect(resolvedDarkTheme) {
+                val style = if (resolvedDarkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT
+                    )
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+
+            MeBudgetTheme(darkTheme = resolvedDarkTheme) {
                 val snackbarHostState = remember { SnackbarHostState() }
 
                 LaunchedEffect(uiState.settings.appLockEnabled) {
@@ -192,7 +214,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                CoffeePaperBackground {
+                CoffeePaperBackground(isDark = resolvedDarkTheme) {
                     when {
                         !appUnlocked -> LockedScreen(onUnlockClick = { triggerBiometricUnlock() })
                         !uiState.isReady -> Box(modifier = Modifier.fillMaxSize())
@@ -285,6 +307,7 @@ class MainActivity : AppCompatActivity() {
                                                     )
                                                 },
                                                 onSelectVoiceLanguage = { viewModel.updateVoiceLanguage(it) },
+                                                onSelectThemeMode = { viewModel.updateThemeMode(it) },
                                                 onToggleAutocorrect = { viewModel.setAutocorrectEnabled(it) },
                                                 onToggleAppLock = { enabled ->
                                                     if (enabled && !AppLockManager.canAuthenticate(this@MainActivity)) {

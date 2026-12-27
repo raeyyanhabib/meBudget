@@ -1,5 +1,6 @@
 package com.mebudget.app.ui
 
+import com.mebudget.app.data.prefs.AppThemeMode
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -32,6 +33,15 @@ object MeBudgetOptions {
         LanguageOption("es-ES", "Spanish"),
         LanguageOption("ar-SA", "Arabic")
     )
+
+    val themeModes: List<Pair<String, String>> = listOf(
+        AppThemeMode.SYSTEM.name to "System default",
+        AppThemeMode.LIGHT.name to "Light (Coffee paper)",
+        AppThemeMode.DARK.name to "Dark (Espresso)"
+    )
+
+    fun themeModeLabelFor(mode: AppThemeMode): String =
+        themeModes.firstOrNull { it.first == mode.name }?.second ?: "System default"
 
     fun languageLabelFor(tag: String, options: List<LanguageOption>): String =
         options.firstOrNull { it.tag == tag }?.label ?: tag

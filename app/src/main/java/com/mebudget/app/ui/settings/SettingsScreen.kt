@@ -40,12 +40,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
+import com.mebudget.app.data.prefs.AppThemeMode
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetOptions
 import com.mebudget.app.ui.MeBudgetUiState
 import com.mebudget.app.ui.theme.MeBudgetIcons
 
-private enum class SettingsPicker { CURRENCY, RESET_DAY, UI_LANGUAGE, VOICE_LANGUAGE }
+private enum class SettingsPicker { CURRENCY, RESET_DAY, THEME, UI_LANGUAGE, VOICE_LANGUAGE }
 
 /**
  * Balanced 4-section Settings screen following natural action grouping:
@@ -64,6 +65,7 @@ fun SettingsScreen(
     onManageCategoriesClick: () -> Unit,
     onSelectUiLanguage: (String) -> Unit,
     onSelectVoiceLanguage: (String) -> Unit,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
     onToggleAutocorrect: (Boolean) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onExportCsvClick: () -> Unit,
@@ -125,6 +127,12 @@ fun SettingsScreen(
             // 2. Language & input
             item(key = "section_language_input") {
                 SettingsSection(title = stringResource(R.string.section_language_input)) {
+                    SettingsActionRow(
+                        title = stringResource(R.string.app_theme),
+                        subtitle = MeBudgetOptions.themeModeLabelFor(settings.themeMode),
+                        onClick = { activePicker = SettingsPicker.THEME }
+                    )
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsActionRow(
                         title = stringResource(R.string.display_language),
                         subtitle = MeBudgetOptions.languageLabelFor(
@@ -258,6 +266,19 @@ fun SettingsScreen(
                 selectedValue = settings.cycleResetDay.toString(),
                 onSelect = {
                     onSelectResetDay(it.toInt())
+                    activePicker = null
+                },
+                onDismiss = { activePicker = null }
+            )
+        }
+
+        SettingsPicker.THEME -> {
+            SimpleListPickerDialog(
+                title = stringResource(R.string.app_theme),
+                items = MeBudgetOptions.themeModes,
+                selectedValue = settings.themeMode.name,
+                onSelect = { raw ->
+                    AppThemeMode.entries.firstOrNull { it.name == raw }?.let(onSelectThemeMode)
                     activePicker = null
                 },
                 onDismiss = { activePicker = null }

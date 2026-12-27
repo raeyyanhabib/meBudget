@@ -13,8 +13,18 @@ data class ParsedTransaction(
 )
 
 object TransactionParser {
-    private val amountRegex = Regex("""(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)""")
+    private val timeRegex = Regex("""\b\d{1,2}:\d{2}\b""")
+    private val amountCandidateRegex = Regex(
+        """(?i)(?<![a-z0-9])(?<prefix>[$€£]|rs\.?\s*)?(?<num>\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?<suffix>[a-z$€£]+)?"""
+    )
     private val punctuationTrimChars = charArrayOf('.', ',', '!', '?', ';', ':')
+
+    private data class AmountCandidate(
+        val value: Double,
+        val currencyCode: String?,
+        val score: Int,
+        val startIndex: Int
+    )
 
     fun parse(
         input: String,
@@ -36,16 +46,15 @@ object TransactionParser {
         val words = cleanInput.split(Regex("""\s+""")).toMutableList()
         val normalizedTokens = words.map { normalizeToken(it) }
 
-        // 1. Extract amount (supports comma-grouped amounts like 1,500 or decimals like 450.50)
-        val amount = amountRegex.find(cleanInput)
-            ?.value
-            ?.replace(",", "")
-            ?.toDoubleOrNull()
+        // 1. Smart amount + currency extraction (handles multiple numbers, units, times, & attached currency)
+        val (amount, attachedCurrency) = extractAmountAndCurrency(cleanInput)
 
-        // 2. Detect currency override
-        val detectedCurrency = normalizedTokens.firstNotNullOfOrNull { token ->
-            TriggerDictionary.currencyAliases[token]
-        } ?: defaultCurrency
+        // 2. Detect currency override (prefer currency bound to the winning amount, then standalone token)
+        val detectedCurrency = attachedCurrency
+            ?: normalizedTokens.firstNotNullOfOrNull { token ->
+                TriggerDictionary.currencyAliases[token]
+            }
+            ?: defaultCurrency
 
         // 3. Detect LOAN vs ALLOWANCE vs EXPENSE
         val isLoan = normalizedTokens.any { it in TriggerDictionary.loanTriggerWords }
@@ -119,6 +128,91 @@ object TransactionParser {
             categoryId = matchedCategoryId,
             displayText = if (autocorrectEnabled) words.joinToString(" ") else cleanInput
         )
+    }
+
+    /**
+     * Scores every numeric candidate when an input contains multiple numbers
+     * (e.g., quantities, measurements like "200ml" / "2 kg", or clock times like "9:15 am")
+     * so the actual price wins over incidental numbers.
+     */
+    private fun extractAmountAndCurrency(
+        cleanInput: String
+    ): Pair<Double?, String?> {
+        val timeRanges = timeRegex.findAll(cleanInput).map { it.range }.toList()
+        val candidates = mutableListOf<AmountCandidate>()
+
+        for (match in amountCandidateRegex.findAll(cleanInput)) {
+            if (timeRanges.any { match.range.first <= it.last && match.range.last >= it.first }) {
+                continue
+            }
+
+            val rawNum = match.groups["num"]?.value ?: continue
+            val value = rawNum.replace(",", "").toDoubleOrNull() ?: continue
+
+            val rawPrefix = match.groups["prefix"]?.value?.trim()?.trimEnd('.')?.lowercase(Locale.ROOT).orEmpty()
+            val rawSuffix = match.groups["suffix"]?.value?.trim(*punctuationTrimChars)?.lowercase(Locale.ROOT).orEmpty()
+
+            val prevWord = cleanInput.substring(0, match.range.first)
+                .trimEnd()
+                .substringAfterLast(' ')
+                .trim(*punctuationTrimChars)
+                .lowercase(Locale.ROOT)
+            val nextWord = cleanInput.substring((match.range.last + 1).coerceAtMost(cleanInput.length))
+                .trimStart()
+                .substringBefore(' ')
+                .trim(*punctuationTrimChars)
+                .lowercase(Locale.ROOT)
+
+            val attachedCurrency = TriggerDictionary.currencyAliases[rawPrefix]
+                ?: TriggerDictionary.currencyAliases[rawSuffix]
+            val adjacentCurrency = TriggerDictionary.currencyAliases[prevWord]
+                ?: TriggerDictionary.currencyAliases[nextWord]
+            val currencyCode = attachedCurrency ?: adjacentCurrency
+
+            val hasNonPriceUnit = rawSuffix in TriggerDictionary.nonPriceUnitWords ||
+                rawSuffix in TriggerDictionary.ordinalSuffixes ||
+                nextWord in TriggerDictionary.nonPriceUnitWords
+
+            var score = 0
+            if (currencyCode != null) {
+                score += 100
+            }
+            if (!hasNonPriceUnit && prevWord in TriggerDictionary.priceCueWords) {
+                score += 50
+            }
+            if (rawNum.contains(',') || rawNum.contains('.')) {
+                score += 15
+            }
+            if (hasNonPriceUnit) {
+                score -= 80
+            }
+            val isSmallWholeInt = !rawNum.contains(',') && !rawNum.contains('.') && value in 1.0..20.0
+            if (isSmallWholeInt && currencyCode == null && !hasNonPriceUnit &&
+                nextWord.isNotEmpty() && nextWord !in TriggerDictionary.priceCueWords
+            ) {
+                score -= 40
+            }
+
+            candidates.add(
+                AmountCandidate(
+                    value = value,
+                    currencyCode = currencyCode,
+                    score = score,
+                    startIndex = match.range.first
+                )
+            )
+        }
+
+        if (candidates.isEmpty()) return null to null
+        if (candidates.size == 1) {
+            val only = candidates.first()
+            return only.value to only.currencyCode
+        }
+
+        val winner = candidates.maxWith(
+            compareBy<AmountCandidate>({ it.score }, { it.value }, { it.startIndex })
+        )
+        return winner.value to winner.currencyCode
     }
 
     private fun extractPersonName(rawWords: List<String>, normalized: List<String>): String? {

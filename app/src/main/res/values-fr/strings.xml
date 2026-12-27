@@ -29,6 +29,7 @@
     <string name="reset_day">Jour de réinitialisation</string>
     <string name="category_budgets">Budgets par catégorie</string>
     <string name="display_language">Langue d\'affichage</string>
+    <string name="app_theme">Apparence</string>
     <string name="voice_language">Langue vocale</string>
     <string name="autocorrect_keywords">Correction automatique</string>
     <string name="autocorrect_subtitle">Corriger les fautes mineures</string>

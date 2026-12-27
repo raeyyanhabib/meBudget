@@ -63,6 +63,26 @@ object TriggerDictionary {
         "today", "yesterday", "tomorrow", "money", "cash", "bucks", "friend"
     )
 
+    val priceCueWords: Set<String> = setOf(
+        "for", "of", "cost", "worth", "total", "price", "spent", "spend",
+        "paid", "pay", "bill", "billed", "charged", "loaned", "lent", "loan",
+        "got", "received", "allowance", "salary", "income"
+    )
+
+    val nonPriceUnitWords: Set<String> = setOf(
+        "kg", "kgs", "g", "gm", "gram", "grams", "mg",
+        "l", "ltr", "ltrs", "liter", "liters", "litre", "litres", "ml",
+        "km", "kms", "m", "cm", "ft", "oz", "lb", "lbs", "gb", "mb",
+        "am", "pm", "hr", "hrs", "hour", "hours", "min", "mins", "minute", "minutes",
+        "sec", "day", "days", "week", "weeks", "month", "months",
+        "x", "pc", "pcs", "piece", "pieces", "pack", "packs", "box", "boxes",
+        "bottle", "bottles", "cup", "cups", "plate", "plates", "slice", "slices",
+        "ticket", "tickets", "pair", "pairs", "dozen", "item", "items",
+        "people", "persons", "friends"
+    )
+
+    val ordinalSuffixes: Set<String> = setOf("st", "nd", "rd", "th")
+
     /**
      * 10 default category templates with 17–19 resembling trigger words each.
      * Users pick the categories they need during first-launch onboarding.
