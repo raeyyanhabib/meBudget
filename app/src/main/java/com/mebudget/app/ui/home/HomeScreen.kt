@@ -1,7 +1,14 @@
 package com.mebudget.app.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.TransactionEntity
+import com.mebudget.app.domain.parser.ParsedTransaction
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetUiState
 import com.mebudget.app.ui.components.PreviewConfirmCard
@@ -52,15 +60,14 @@ import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetMonoStyles
 
 /**
- * Default, minimal Quick Entry screen (Latte & Espresso).
- * - No "Offline" badge anywhere.
- * - Always provides a crisp "+" button in the header to add a budget category.
- * - PreviewConfirmCard only appears when the user has typed or spoken an entry.
+ * Default, minimal Quick Entry screen (Papery Off-White Coffee).
+ * - Centered "meBudget" title with no top-bar "+" or "Offline" badge.
+ * - Transparent root so the procedural dried coffee-stain paper shows through.
+ * - Slightly larger, subtly raised Microphone button for one-thumb logging.
  */
 @Composable
 fun HomeScreen(
     uiState: MeBudgetUiState,
-    onAddBudgetClick: () -> Unit,
     onEntryInputChange: (String) -> Unit,
     onStartVoiceClick: () -> Unit,
     onConfirmVoiceClick: () -> Unit,
@@ -73,41 +80,29 @@ fun HomeScreen(
     onKeepFirstOfMonthCycle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Minimal header: brand title on left, crisp "+" Add Budget button on right
-        Row(
+    // Retain last non-null preview during exit animation so it shrinks cleanly.
+    var lastPreview by remember { mutableStateOf<ParsedTransaction?>(null) }
+    var lastRawInput by remember { mutableStateOf("") }
+    if (uiState.parsedPreview != null) {
+        lastPreview = uiState.parsedPreview
+        lastRawInput = uiState.entryInput.trim()
+    }
+
+    val cardSurface = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+
+    Column(modifier = modifier.fillMaxSize()) {
+        // Minimal centered brand header
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-
-            Surface(
-                onClick = onAddBudgetClick,
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = MeBudgetIcons.Add,
-                        contentDescription = stringResource(R.string.action_add_budget),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
         }
 
         // Scrollable body
@@ -115,7 +110,7 @@ fun HomeScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // Minimal cycle balance header
@@ -174,7 +169,7 @@ fun HomeScreen(
                 item(key = "mid_month_prompt") {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -214,17 +209,27 @@ fun HomeScreen(
                 }
             }
 
-            // Preview card appears ONLY when the user has typed or spoken something
-            val preview = uiState.parsedPreview
-            if (preview != null) {
-                item(key = "preview_card") {
-                    PreviewConfirmCard(
-                        parsed = preview,
-                        categoryName = preview.categoryId?.let { uiState.categoriesById[it]?.name },
-                        rawInput = uiState.entryInput.trim(),
-                        onEdit = onEditPreviewClick,
-                        onSave = onSavePreviewClick
-                    )
+            // Smoothly animated PreviewConfirmCard (shown only while input is active)
+            item(key = "preview_card") {
+                AnimatedVisibility(
+                    visible = uiState.parsedPreview != null,
+                    enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                    exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
+                ) {
+                    val active = uiState.parsedPreview ?: lastPreview
+                    if (active != null) {
+                        PreviewConfirmCard(
+                            parsed = active,
+                            categoryName = active.categoryId?.let { uiState.categoriesById[it]?.name },
+                            rawInput = if (uiState.parsedPreview != null) {
+                                uiState.entryInput.trim()
+                            } else {
+                                lastRawInput
+                            },
+                            onEdit = onEditPreviewClick,
+                            onSave = onSavePreviewClick
+                        )
+                    }
                 }
             }
 
@@ -256,7 +261,7 @@ fun HomeScreen(
                 item(key = "today_empty") {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                        color = cardSurface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -272,7 +277,7 @@ fun HomeScreen(
                 item(key = "today_list_card") {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                        color = cardSurface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -297,9 +302,9 @@ fun HomeScreen(
             }
         }
 
-        // Pinned Quick Entry input bar (swaps cleanly to VoiceBar while listening)
+        // Pinned Quick Entry bar with smooth text <-> voice transition
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -307,12 +312,15 @@ fun HomeScreen(
                     thickness = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
-                Box(
+                AnimatedContent(
+                    targetState = uiState.isListening,
+                    transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                    label = "input_mode",
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 12.dp)
-                ) {
-                    if (uiState.isListening) {
+                ) { listening ->
+                    if (listening) {
                         VoiceBar(
                             partialText = uiState.partialVoiceText,
                             onConfirm = onConfirmVoiceClick,
@@ -343,8 +351,8 @@ private fun QuickEntryInputRow(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
             modifier = Modifier
@@ -393,18 +401,20 @@ private fun QuickEntryInputRow(
             }
         }
 
+        // Slightly larger, subtly raised mic button beside the 46dp text field
         Surface(
             onClick = onMicClick,
             shape = RoundedCornerShape(8.dp),
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(46.dp)
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            modifier = Modifier.size(52.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = MeBudgetIcons.Mic,
                     contentDescription = "Record voice entry",
                     tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(23.dp)
                 )
             }
         }

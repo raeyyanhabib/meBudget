@@ -2,32 +2,32 @@ package com.mebudget.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Latte & Espresso — Light palette (default)
-val LattePrimary = Color(0xFF6F4E37)
-val LatteOnPrimary = Color(0xFFFFFFFF)
-val LattePrimaryContainer = Color(0xFFF3EAE1)
-val LatteOnPrimaryContainer = Color(0xFF4A3222)
+// Papery Off-White Coffee — Light palette (default)
+val LattePrimary = Color(0xFF7C5A43)
+val LatteOnPrimary = Color(0xFFFCF9F4)
+val LattePrimaryContainer = Color(0xFFF2ECE1)
+val LatteOnPrimaryContainer = Color(0xFF4A3527)
 
-val EspressoSecondary = Color(0xFF141210)
-val EspressoOnSecondary = Color(0xFFFFFFFF)
-val LatteSecondaryContainer = Color(0xFFF3EAE1)
-val LatteOnSecondaryContainer = Color(0xFF3B2314)
+val EspressoSecondary = Color(0xFF2E241E)
+val EspressoOnSecondary = Color(0xFFFCF9F4)
+val LatteSecondaryContainer = Color(0xFFF2ECE1)
+val LatteOnSecondaryContainer = Color(0xFF2E221B)
 
-val LatteError = Color(0xFFBA1A1A)
+val LatteError = Color(0xFFB3261E)
 val LatteOnError = Color(0xFFFFFFFF)
-val LatteErrorContainer = Color(0xFFFFDAD6)
-val LatteOnErrorContainer = Color(0xFF93000A)
+val LatteErrorContainer = Color(0xFFF9DEDC)
+val LatteOnErrorContainer = Color(0xFF8C1D18)
 
-val LatteBackground = Color(0xFFFAF6F1)
-val LatteOnBackground = Color(0xFF3B2314)
-val LatteSurface = Color(0xFFFFFFFF)
-val LatteSurfaceContainerLow = Color(0xFFF3EAE1)
-val LatteSurfaceContainer = Color(0xFFE8DFD5)
-val LatteSurfaceContainerHigh = Color(0xFFDDD0C2)
-val LatteOnSurface = Color(0xFF3B2314)
-val LatteOnSurfaceVariant = Color(0xFF6E5648)
-val LatteOutline = Color(0xFF6E5648)
-val LatteOutlineVariant = Color(0xFFE8DFD5)
+val LatteBackground = Color(0xFFF8F4EC)
+val LatteOnBackground = Color(0xFF2E221B)
+val LatteSurface = Color(0xFFFCF9F4)
+val LatteSurfaceContainerLow = Color(0xFFF2ECE1)
+val LatteSurfaceContainer = Color(0xFFEAE1D3)
+val LatteSurfaceContainerHigh = Color(0xFFE0D5C5)
+val LatteOnSurface = Color(0xFF2E221B)
+val LatteOnSurfaceVariant = Color(0xFF756256)
+val LatteOutline = Color(0xFF7D695B)
+val LatteOutlineVariant = Color(0xFFE2D6C5)
 
 // Dark Espresso palette (system dark mode)
 val DarkEspressoPrimary = Color(0xFFC8A98E)
@@ -35,7 +35,7 @@ val DarkEspressoOnPrimary = Color(0xFF2B1B10)
 val DarkEspressoPrimaryContainer = Color(0xFF4A3222)
 val DarkEspressoOnPrimaryContainer = Color(0xFFF3EAE1)
 
-val DarkEspressoSecondary = Color(0xFFFAF6F1)
+val DarkEspressoSecondary = Color(0xFFF8F4EC)
 val DarkEspressoOnSecondary = Color(0xFF141210)
 val DarkEspressoBackground = Color(0xFF141210)
 val DarkEspressoSurface = Color(0xFF1E1A17)
@@ -49,11 +49,18 @@ val DarkEspressoOutlineVariant = Color(0xFF3A312A)
 val DarkEspressoError = Color(0xFFFFB4AB)
 val DarkEspressoOnError = Color(0xFF690005)
 
+// Procedural dried coffee-stain tints for CoffeePaperBackground
+val CoffeeStainWashLight = Color(0xFFC4A17D)
+val CoffeeStainRingLight = Color(0xFF9C7654)
+val CoffeeStainFiberLight = Color(0xFF8C6B4F)
+val CoffeeStainWashDark = Color(0xFF5A4331)
+val CoffeeStainRingDark = Color(0xFF7A5D45)
+
 // Curated harmonious category swatch palette
 val CategorySwatchHexes: List<String> = listOf(
-    "#6F4E37", // Roasted Espresso
-    "#3B2314", // Dark Roast
-    "#9A6B4C", // Caramel
+    "#7C5A43", // Sepia Coffee
+    "#3B2A20", // Warm Espresso
+    "#9A7557", // Oat Caramel
     "#5D6E5E", // Sage Leaf
     "#4A6670", // Slate Blue
     "#8C4A3E", // Terracotta

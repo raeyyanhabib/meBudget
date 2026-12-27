@@ -1,5 +1,7 @@
 package com.mebudget.app.ui.summary
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,7 +58,6 @@ fun SummaryScreen(
     onSelectBudgetSubTab: (BudgetSubTab) -> Unit,
     onSelectCycleKey: (String) -> Unit,
     onOpenExchangeRateDialog: (String) -> Unit,
-    onAddBudgetClick: () -> Unit,
     onEditCategoryClick: (CategoryEntity) -> Unit,
     onManageTemplatesClick: () -> Unit,
     onAddLoanClick: () -> Unit,
@@ -68,16 +69,11 @@ fun SummaryScreen(
     val defaultCurrency = uiState.settings.defaultCurrency
     val isLoansTab = uiState.budgetSubTab == BudgetSubTab.LOANS
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -85,25 +81,6 @@ fun SummaryScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-
-            Surface(
-                onClick = if (isLoansTab) onAddLoanClick else onAddBudgetClick,
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = MeBudgetIcons.Add,
-                        contentDescription = stringResource(
-                            if (isLoansTab) R.string.action_add_loan else R.string.action_add_budget
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
         }
 
         // Discreet sub-option switcher tucked inside Budget tab (Expenses | Loans)
@@ -136,23 +113,31 @@ fun SummaryScreen(
             color = MaterialTheme.colorScheme.outlineVariant
         )
 
-        if (isLoansTab) {
-            LoansSubView(
-                uiState = uiState,
-                defaultCurrency = defaultCurrency,
-                onEditLoanClick = onEditLoanClick,
-                onToggleLoanReturned = onToggleLoanReturned,
-                onDeleteLoan = onDeleteLoan
-            )
-        } else {
-            ExpensesSubView(
-                uiState = uiState,
-                defaultCurrency = defaultCurrency,
-                onSelectCycleKey = onSelectCycleKey,
-                onOpenExchangeRateDialog = onOpenExchangeRateDialog,
-                onEditCategoryClick = onEditCategoryClick,
-                onManageTemplatesClick = onManageTemplatesClick
-            )
+        Crossfade(
+            targetState = isLoansTab,
+            animationSpec = tween(180),
+            label = "budget_subtab",
+            modifier = Modifier.weight(1f)
+        ) { showLoans ->
+            if (showLoans) {
+                LoansSubView(
+                    uiState = uiState,
+                    defaultCurrency = defaultCurrency,
+                    onAddLoanClick = onAddLoanClick,
+                    onEditLoanClick = onEditLoanClick,
+                    onToggleLoanReturned = onToggleLoanReturned,
+                    onDeleteLoan = onDeleteLoan
+                )
+            } else {
+                ExpensesSubView(
+                    uiState = uiState,
+                    defaultCurrency = defaultCurrency,
+                    onSelectCycleKey = onSelectCycleKey,
+                    onOpenExchangeRateDialog = onOpenExchangeRateDialog,
+                    onEditCategoryClick = onEditCategoryClick,
+                    onManageTemplatesClick = onManageTemplatesClick
+                )
+            }
         }
     }
 }
@@ -194,6 +179,8 @@ private fun ExpensesSubView(
     onEditCategoryClick: (CategoryEntity) -> Unit,
     onManageTemplatesClick: () -> Unit
 ) {
+    val cardSurface = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
@@ -203,7 +190,7 @@ private fun ExpensesSubView(
             item(key = "cycle_tabs") {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = cardSurface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -221,7 +208,7 @@ private fun ExpensesSubView(
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.secondary
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    cardSurface
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -249,7 +236,7 @@ private fun ExpensesSubView(
         item(key = "everything_budget") {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = cardSurface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -321,7 +308,7 @@ private fun ExpensesSubView(
             item(key = "rate_$foreignCode") {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = cardSurface,
                     border = BorderStroke(
                         1.dp,
                         if (savedRate == null) {
@@ -397,7 +384,7 @@ private fun ExpensesSubView(
         item(key = "categories_card") {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = cardSurface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -453,10 +440,13 @@ private fun ExpensesSubView(
 private fun LoansSubView(
     uiState: MeBudgetUiState,
     defaultCurrency: String,
+    onAddLoanClick: () -> Unit,
     onEditLoanClick: (LoanEntity) -> Unit,
     onToggleLoanReturned: (LoanEntity) -> Unit,
     onDeleteLoan: (LoanEntity) -> Unit
 ) {
+    val cardSurface = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
@@ -465,7 +455,7 @@ private fun LoansSubView(
         item(key = "loans_summary") {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = cardSurface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -473,11 +463,35 @@ private fun LoansSubView(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.loans_outstanding),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.loans_outstanding),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = onAddLoanClick,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Icon(
+                                imageVector = MeBudgetIcons.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(end = 4.dp)
+                                    .size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.action_add_loan),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     if (uiState.outstandingLoansByCurrency.isEmpty()) {
                         Text(
                             text = Formatters.formatMoney(0.0, defaultCurrency),
@@ -536,12 +550,12 @@ private fun LoansSubView(
             item(key = "loans_empty") {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = cardSurface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "No loans logged yet. Say or type \"loaned 1500 to Ali\" on the Log screen, or tap + above.",
+                        text = "No loans logged yet. Say or type \"loaned 1500 to Ali\" on the Log screen, or tap Add loan above.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)
@@ -552,7 +566,7 @@ private fun LoansSubView(
             item(key = "loans_checklist") {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = cardSurface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {

@@ -10,7 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.foundation.background
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,7 @@ import com.mebudget.app.ui.BudgetSubTab
 import com.mebudget.app.ui.MeBudgetViewModel
 import com.mebudget.app.ui.components.AddEditCategoryDialog
 import com.mebudget.app.ui.components.AddEditLoanDialog
+import com.mebudget.app.ui.components.CoffeePaperBackground
 import com.mebudget.app.ui.components.EditEntryDialog
 import com.mebudget.app.ui.components.ExchangeRateDialog
 import com.mebudget.app.ui.home.HomeScreen
@@ -184,176 +187,178 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                when {
-                    !appUnlocked -> LockedScreen(onUnlockClick = { triggerBiometricUnlock() })
-                    !uiState.isReady -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
-                    )
-                    !uiState.settings.onboardingComplete -> OnboardingScreen(
-                        initialCurrency = uiState.settings.defaultCurrency,
-                        onComplete = { seeds, customCategories, currency ->
-                            viewModel.completeOnboarding(seeds, customCategories, currency)
-                        }
-                    )
-                    else -> {
-                        Scaffold(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .imePadding(),
-                            containerColor = MaterialTheme.colorScheme.background,
-                            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                            bottomBar = {
-                                if (!uiState.showTemplatesScreen) {
-                                    MeBudgetBottomBar(
-                                        activeTab = uiState.activeTab,
-                                        onTabSelected = { viewModel.selectTab(it) }
+                CoffeePaperBackground {
+                    when {
+                        !appUnlocked -> LockedScreen(onUnlockClick = { triggerBiometricUnlock() })
+                        !uiState.isReady -> Box(modifier = Modifier.fillMaxSize())
+                        !uiState.settings.onboardingComplete -> OnboardingScreen(
+                            initialCurrency = uiState.settings.defaultCurrency,
+                            onComplete = { seeds, customCategories, currency ->
+                                viewModel.completeOnboarding(seeds, customCategories, currency)
+                            }
+                        )
+                        else -> {
+                            Scaffold(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .imePadding(),
+                                containerColor = Color.Transparent,
+                                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                                bottomBar = {
+                                    if (!uiState.showTemplatesScreen) {
+                                        MeBudgetBottomBar(
+                                            activeTab = uiState.activeTab,
+                                            onTabSelected = { viewModel.selectTab(it) }
+                                        )
+                                    }
+                                }
+                            ) { innerPadding ->
+                                val contentModifier = Modifier.padding(innerPadding)
+
+                                if (uiState.showTemplatesScreen) {
+                                    TemplatesScreen(
+                                        categories = uiState.categories,
+                                        defaultCurrency = uiState.settings.defaultCurrency,
+                                        onBackClick = { viewModel.closeTemplatesScreen() },
+                                        onAddClick = { viewModel.openAddBudgetDialog() },
+                                        onEditClick = { viewModel.openEditCategoryDialog(it) },
+                                        onDeleteClick = { viewModel.deleteCategory(it) },
+                                        modifier = contentModifier
+                                    )
+                                } else {
+                                    Crossfade(
+                                        targetState = uiState.activeTab,
+                                        animationSpec = tween(180),
+                                        label = "main_tab"
+                                    ) { tab ->
+                                        when (tab) {
+                                            AppTab.LOG -> HomeScreen(
+                                                uiState = uiState,
+                                                onEntryInputChange = { viewModel.onEntryInputChange(it) },
+                                                onStartVoiceClick = { requestVoiceWithPermission() },
+                                                onConfirmVoiceClick = {
+                                                    AppLogger.action("voice_manual_confirm_click")
+                                                    voiceManager.stopAndFinalize()
+                                                },
+                                                onCancelVoiceClick = {
+                                                    AppLogger.action("voice_cancel_click")
+                                                    voiceManager.destroy()
+                                                    viewModel.setVoiceListening(false, "")
+                                                },
+                                                onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
+                                                onSavePreviewClick = { viewModel.savePreviewEntry() },
+                                                onEditTransaction = { viewModel.openEditTransactionDialog(it) },
+                                                onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                                onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
+                                                onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
+                                                modifier = contentModifier
+                                            )
+
+                                            AppTab.BUDGET -> SummaryScreen(
+                                                uiState = uiState,
+                                                onSelectBudgetSubTab = { viewModel.selectBudgetSubTab(it) },
+                                                onSelectCycleKey = { viewModel.selectCycleKey(it) },
+                                                onOpenExchangeRateDialog = { viewModel.openExchangeRateDialog(it) },
+                                                onEditCategoryClick = { viewModel.openEditCategoryDialog(it) },
+                                                onManageTemplatesClick = { viewModel.openTemplatesScreen() },
+                                                onAddLoanClick = { viewModel.openAddLoanDialog() },
+                                                onEditLoanClick = { viewModel.openEditLoanDialog(it) },
+                                                onToggleLoanReturned = { viewModel.toggleLoanReturned(it) },
+                                                onDeleteLoan = { viewModel.deleteLoan(it) },
+                                                modifier = contentModifier
+                                            )
+
+                                            AppTab.SETTINGS -> SettingsScreen(
+                                                uiState = uiState,
+                                                onSelectDefaultCurrency = { viewModel.updateDefaultCurrency(it) },
+                                                onSelectResetDay = { viewModel.updateCycleResetDay(it) },
+                                                onManageCategoriesClick = { viewModel.openTemplatesScreen() },
+                                                onSelectUiLanguage = { tag ->
+                                                    viewModel.updateUiLanguage(tag)
+                                                    AppCompatDelegate.setApplicationLocales(
+                                                        LocaleListCompat.forLanguageTags(tag)
+                                                    )
+                                                },
+                                                onSelectVoiceLanguage = { viewModel.updateVoiceLanguage(it) },
+                                                onToggleAutocorrect = { viewModel.setAutocorrectEnabled(it) },
+                                                onToggleAppLock = { enabled ->
+                                                    if (enabled && !AppLockManager.canAuthenticate(this@MainActivity)) {
+                                                        AppLogger.warn("App lock toggle rejected: no biometric or screen lock configured")
+                                                        viewModel.showMessage("Set up fingerprint or screen lock in Android Settings first.")
+                                                    } else {
+                                                        isAppLockEnabled = enabled
+                                                        viewModel.setAppLockEnabled(enabled)
+                                                        if (enabled) appUnlocked = true
+                                                    }
+                                                },
+                                                onExportCsvClick = {
+                                                    AppLogger.action("csv_export_click")
+                                                    suppressNextAutoLock = true
+                                                    exportCsvLauncher.launch("meBudget-${LocalDate.now()}.csv")
+                                                },
+                                                onImportCsvClick = {
+                                                    AppLogger.action("csv_import_click")
+                                                    suppressNextAutoLock = true
+                                                    importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
+                                                },
+                                                modifier = contentModifier
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Modals
+                                if (uiState.showAddBudgetDialog) {
+                                    AddEditCategoryDialog(
+                                        defaultCurrency = uiState.settings.defaultCurrency,
+                                        existing = uiState.editingCategory,
+                                        onSave = { id, name, limit, keywords, colorHex ->
+                                            viewModel.upsertCategory(id, name, limit, keywords, colorHex)
+                                        },
+                                        onDismiss = { viewModel.dismissCategoryDialog() }
                                     )
                                 }
-                            }
-                        ) { innerPadding ->
-                            val contentModifier = Modifier.padding(innerPadding)
 
-                            if (uiState.showTemplatesScreen) {
-                                TemplatesScreen(
-                                    categories = uiState.categories,
-                                    defaultCurrency = uiState.settings.defaultCurrency,
-                                    onBackClick = { viewModel.closeTemplatesScreen() },
-                                    onAddClick = { viewModel.openAddBudgetDialog() },
-                                    onEditClick = { viewModel.openEditCategoryDialog(it) },
-                                    onDeleteClick = { viewModel.deleteCategory(it) },
-                                    modifier = contentModifier
-                                )
-                            } else {
-                                when (uiState.activeTab) {
-                                    AppTab.LOG -> HomeScreen(
-                                        uiState = uiState,
-                                        onAddBudgetClick = { viewModel.openAddBudgetDialog() },
-                                        onEntryInputChange = { viewModel.onEntryInputChange(it) },
-                                        onStartVoiceClick = { requestVoiceWithPermission() },
-                                        onConfirmVoiceClick = {
-                                            AppLogger.action("voice_manual_confirm_click")
-                                            voiceManager.stopAndFinalize()
-                                        },
-                                        onCancelVoiceClick = {
-                                            AppLogger.action("voice_cancel_click")
-                                            voiceManager.destroy()
-                                            viewModel.setVoiceListening(false, "")
-                                        },
-                                        onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
-                                        onSavePreviewClick = { viewModel.savePreviewEntry() },
-                                        onEditTransaction = { viewModel.openEditTransactionDialog(it) },
-                                        onDeleteTransaction = { viewModel.deleteTransaction(it) },
-                                        onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
-                                        onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
-                                        modifier = contentModifier
-                                    )
-
-                                    AppTab.BUDGET -> SummaryScreen(
-                                        uiState = uiState,
-                                        onSelectBudgetSubTab = { viewModel.selectBudgetSubTab(it) },
-                                        onSelectCycleKey = { viewModel.selectCycleKey(it) },
-                                        onOpenExchangeRateDialog = { viewModel.openExchangeRateDialog(it) },
-                                        onAddBudgetClick = { viewModel.openAddBudgetDialog() },
-                                        onEditCategoryClick = { viewModel.openEditCategoryDialog(it) },
-                                        onManageTemplatesClick = { viewModel.openTemplatesScreen() },
-                                        onAddLoanClick = { viewModel.openAddLoanDialog() },
-                                        onEditLoanClick = { viewModel.openEditLoanDialog(it) },
-                                        onToggleLoanReturned = { viewModel.toggleLoanReturned(it) },
-                                        onDeleteLoan = { viewModel.deleteLoan(it) },
-                                        modifier = contentModifier
-                                    )
-
-                                    AppTab.SETTINGS -> SettingsScreen(
-                                        uiState = uiState,
-                                        onSelectDefaultCurrency = { viewModel.updateDefaultCurrency(it) },
-                                        onSelectResetDay = { viewModel.updateCycleResetDay(it) },
-                                        onManageCategoriesClick = { viewModel.openTemplatesScreen() },
-                                        onSelectUiLanguage = { tag ->
-                                            viewModel.updateUiLanguage(tag)
-                                            AppCompatDelegate.setApplicationLocales(
-                                                LocaleListCompat.forLanguageTags(tag)
+                                if (uiState.showLoanDialog) {
+                                    AddEditLoanDialog(
+                                        defaultCurrency = uiState.settings.defaultCurrency,
+                                        existing = uiState.editingLoan,
+                                        onSave = { id, timestamp, isReturned, returnedAt, person, amount, currency, note ->
+                                            viewModel.upsertLoan(
+                                                existingId = id,
+                                                existingTimestamp = timestamp,
+                                                existingIsReturned = isReturned,
+                                                existingReturnedAt = returnedAt,
+                                                personName = person,
+                                                amount = amount,
+                                                currencyCode = currency,
+                                                note = note
                                             )
                                         },
-                                        onSelectVoiceLanguage = { viewModel.updateVoiceLanguage(it) },
-                                        onToggleAutocorrect = { viewModel.setAutocorrectEnabled(it) },
-                                        onToggleAppLock = { enabled ->
-                                            if (enabled && !AppLockManager.canAuthenticate(this@MainActivity)) {
-                                                AppLogger.warn("App lock toggle rejected: no biometric or screen lock configured")
-                                                viewModel.showMessage("Set up fingerprint or screen lock in Android Settings first.")
-                                            } else {
-                                                isAppLockEnabled = enabled
-                                                viewModel.setAppLockEnabled(enabled)
-                                                if (enabled) appUnlocked = true
-                                            }
-                                        },
-                                        onExportCsvClick = {
-                                            AppLogger.action("csv_export_click")
-                                            suppressNextAutoLock = true
-                                            exportCsvLauncher.launch("meBudget-${LocalDate.now()}.csv")
-                                        },
-                                        onImportCsvClick = {
-                                            AppLogger.action("csv_import_click")
-                                            suppressNextAutoLock = true
-                                            importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
-                                        },
-                                        modifier = contentModifier
+                                        onDismiss = { viewModel.dismissLoanDialog() }
                                     )
                                 }
-                            }
 
-                            // Modals
-                            if (uiState.showAddBudgetDialog) {
-                                AddEditCategoryDialog(
-                                    defaultCurrency = uiState.settings.defaultCurrency,
-                                    existing = uiState.editingCategory,
-                                    onSave = { id, name, limit, keywords, colorHex ->
-                                        viewModel.upsertCategory(id, name, limit, keywords, colorHex)
-                                    },
-                                    onDismiss = { viewModel.dismissCategoryDialog() }
-                                )
-                            }
+                                uiState.editingDraft?.let { draft ->
+                                    EditEntryDialog(
+                                        draft = draft,
+                                        categories = uiState.categories,
+                                        onSave = { viewModel.saveEditedDraft(it) },
+                                        onDismiss = { viewModel.dismissEditDraft() }
+                                    )
+                                }
 
-                            if (uiState.showLoanDialog) {
-                                AddEditLoanDialog(
-                                    defaultCurrency = uiState.settings.defaultCurrency,
-                                    existing = uiState.editingLoan,
-                                    onSave = { id, timestamp, isReturned, returnedAt, person, amount, currency, note ->
-                                        viewModel.upsertLoan(
-                                            existingId = id,
-                                            existingTimestamp = timestamp,
-                                            existingIsReturned = isReturned,
-                                            existingReturnedAt = returnedAt,
-                                            personName = person,
-                                            amount = amount,
-                                            currencyCode = currency,
-                                            note = note
-                                        )
-                                    },
-                                    onDismiss = { viewModel.dismissLoanDialog() }
-                                )
-                            }
-
-                            uiState.editingDraft?.let { draft ->
-                                EditEntryDialog(
-                                    draft = draft,
-                                    categories = uiState.categories,
-                                    onSave = { viewModel.saveEditedDraft(it) },
-                                    onDismiss = { viewModel.dismissEditDraft() }
-                                )
-                            }
-
-                            uiState.exchangeRatePromptCurrency?.let { foreignCurrency ->
-                                ExchangeRateDialog(
-                                    fromCurrency = foreignCurrency,
-                                    defaultCurrency = uiState.settings.defaultCurrency,
-                                    initialRate = uiState.selectedCycleRates[foreignCurrency],
-                                    onConfirmRate = { rate ->
-                                        viewModel.saveExchangeRate(foreignCurrency, rate)
-                                    },
-                                    onDismiss = { viewModel.dismissExchangeRateDialog() }
-                                )
+                                uiState.exchangeRatePromptCurrency?.let { foreignCurrency ->
+                                    ExchangeRateDialog(
+                                        fromCurrency = foreignCurrency,
+                                        defaultCurrency = uiState.settings.defaultCurrency,
+                                        initialRate = uiState.selectedCycleRates[foreignCurrency],
+                                        onConfirmRate = { rate ->
+                                            viewModel.saveExchangeRate(foreignCurrency, rate)
+                                        },
+                                        onDismiss = { viewModel.dismissExchangeRateDialog() }
+                                    )
+                                }
                             }
                         }
                     }
@@ -439,7 +444,7 @@ private fun MeBudgetBottomBar(
     onTabSelected: (AppTab) -> Unit
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.navigationBarsPadding()) {
@@ -522,9 +527,7 @@ private fun BottomNavItem(
 @Composable
 private fun LockedScreen(onUnlockClick: () -> Unit) {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Column(

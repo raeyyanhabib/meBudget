@@ -1,7 +1,6 @@
 package com.mebudget.app.ui.onboarding
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -74,11 +73,7 @@ fun OnboardingScreen(
 
     val totalSelected = selectedSeedNames.size + customCategories.size
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
@@ -178,7 +173,7 @@ fun OnboardingScreen(
             item(key = "templates_card") {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -250,7 +245,7 @@ fun OnboardingScreen(
 
         // Pinned start button
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.navigationBarsPadding()) {
