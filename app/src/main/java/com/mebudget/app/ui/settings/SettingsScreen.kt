@@ -24,7 +24,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -151,7 +150,7 @@ fun SettingsScreen(
                                     MeBudgetOptions.voiceLanguages
                                 )
                             )
-                            append(if (onDeviceVoiceAvailable) " · ready" else " · download pack")
+                            append(if (onDeviceVoiceAvailable) " (Offline pack ready)" else " (Download offline pack)")
                         },
                         onClick = { activePicker = SettingsPicker.VOICE_LANGUAGE }
                     )
@@ -262,6 +261,7 @@ fun SettingsScreen(
         SettingsPicker.RESET_DAY -> {
             SimpleListPickerDialog(
                 title = stringResource(R.string.reset_day),
+                helperText = "Days 1–28 avoid missing dates in shorter months like February.",
                 items = (1..28).map { it.toString() to Formatters.formatOrdinalDay(it) },
                 selectedValue = settings.cycleResetDay.toString(),
                 onSelect = {
@@ -333,22 +333,18 @@ private fun SettingsSection(
     title: String,
     content: @Composable () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 2.dp)
         )
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                content()
-            }
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            content()
         }
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -361,9 +357,9 @@ private fun SettingsActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 56.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -398,9 +394,9 @@ private fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 56.dp)
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -437,6 +433,7 @@ private fun SimpleListPickerDialog(
     selectedValue: String,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
+    helperText: String? = null,
     extraActionLabel: String? = null,
     onExtraAction: (() -> Unit)? = null
 ) {
@@ -445,11 +442,20 @@ private fun SimpleListPickerDialog(
         shape = RoundedCornerShape(10.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (helperText != null) {
+                    Text(
+                        text = helperText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         },
         text = {
             LazyColumn(

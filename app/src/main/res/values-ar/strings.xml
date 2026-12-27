@@ -14,7 +14,7 @@
     <string name="spent_this_cycle">المصروف في هذه الدورة</string>
     <string name="today">اليوم</string>
     <string name="monthly_summary">الملخص الشهري</string>
-    <string name="everything_budget_net">صافي الميزانية المتبقي</string>
+    <string name="everything_budget_net">المتبقي في هذه الدورة</string>
     <string name="expenses">المصروفات</string>
     <string name="allowances">المخصصات</string>
     <string name="categories">الفئات</string>

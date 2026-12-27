@@ -54,6 +54,23 @@ data class CategorySpendSummary(
     val spentInDefaultCurrency: Double
 )
 
+data class SnackbarNotice(
+    val message: String,
+    val undoLabel: String? = null,
+    val id: Long = System.nanoTime()
+)
+
+private sealed interface UndoAction {
+    data class RestoreTransaction(val transaction: TransactionEntity) : UndoAction
+    data class DeleteInsertedTransaction(val transaction: TransactionEntity) : UndoAction
+    data class RestoreCategory(
+        val category: CategoryEntity,
+        val linkedTransactionIds: List<Int>
+    ) : UndoAction
+    data class RestoreLoan(val loan: LoanEntity) : UndoAction
+    data class DeleteInsertedLoan(val loan: LoanEntity) : UndoAction
+}
+
 data class MeBudgetUiState(
     val isReady: Boolean = false,
     val activeTab: AppTab = AppTab.LOG,
@@ -101,7 +118,7 @@ data class MeBudgetUiState(
     val exchangeRatePromptCurrency: String? = null,
 
     // Feedback
-    val statusMessage: String? = null
+    val snackbarNotice: SnackbarNotice? = null
 )
 
 private data class TransientUiState(
@@ -118,7 +135,7 @@ private data class TransientUiState(
     val editingLoan: LoanEntity? = null,
     val editingDraft: EditableDraft? = null,
     val exchangeRatePromptCurrency: String? = null,
-    val statusMessage: String? = null
+    val snackbarNotice: SnackbarNotice? = null
 )
 
 private data class CycleDataSnapshot(
@@ -137,6 +154,7 @@ class MeBudgetViewModel(
 ) : ViewModel() {
 
     private val transientState = MutableStateFlow(TransientUiState())
+    private var pendingUndo: UndoAction? = null
 
     private val cycleDataFlow = combine(
         container.settingsDataStore.settingsFlow.map { it.cycleResetDay }.distinctUntilChanged(),
@@ -230,7 +248,7 @@ class MeBudgetViewModel(
             .groupBy { it.currencyCode.uppercase() }
             .mapValues { (_, items) -> items.sumOf { it.amount } }
 
-        val parsedPreview = if (ui.entryInput.isNotBlank()) {
+        val parsedPreview = if (ui.entryInput.isNotBlank() && ui.entryInput.any { it.isDigit() }) {
             TransactionParser.parse(
                 input = ui.entryInput,
                 defaultCurrency = defaultCurrency,
@@ -281,7 +299,7 @@ class MeBudgetViewModel(
             editingLoan = ui.editingLoan,
             editingDraft = ui.editingDraft,
             exchangeRatePromptCurrency = ui.exchangeRatePromptCurrency,
-            statusMessage = ui.statusMessage
+            snackbarNotice = ui.snackbarNotice
         )
     }.stateIn(
         scope = viewModelScope,
@@ -494,22 +512,25 @@ class MeBudgetViewModel(
         note: String
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val insertedId = container.transactionDao.insert(
-                TransactionEntity(
-                    type = type,
-                    amount = amount,
-                    currencyCode = currencyCode.uppercase(),
-                    categoryId = categoryId,
-                    rawText = rawText,
-                    note = note,
-                    timestamp = System.currentTimeMillis()
-                )
+            val entity = TransactionEntity(
+                type = type,
+                amount = amount,
+                currencyCode = currencyCode.uppercase(),
+                categoryId = categoryId,
+                rawText = rawText,
+                note = note,
+                timestamp = System.currentTimeMillis()
             )
+            val insertedId = container.transactionDao.insert(entity)
             AppLogger.action("transaction_saved", "id=$insertedId type=$type currency=${currencyCode.uppercase()}")
             withContext(Dispatchers.Main) {
+                pendingUndo = UndoAction.DeleteInsertedTransaction(entity.copy(id = insertedId.toInt()))
                 transientState.value = transientState.value.copy(
                     entryInput = "",
-                    statusMessage = "Saved ${Formatters.formatMoney(amount, currencyCode)}"
+                    snackbarNotice = SnackbarNotice(
+                        message = "Saved ${Formatters.formatMoney(amount, currencyCode)}",
+                        undoLabel = "Undo"
+                    )
                 )
             }
         }
@@ -522,33 +543,43 @@ class MeBudgetViewModel(
         note: String
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val id = container.loanDao.insert(
-                LoanEntity(
-                    personName = personName,
-                    amount = amount,
-                    currencyCode = currencyCode.uppercase(),
-                    note = note,
-                    timestamp = System.currentTimeMillis(),
-                    isReturned = false,
-                    returnedAt = null
-                )
+            val entity = LoanEntity(
+                personName = personName,
+                amount = amount,
+                currencyCode = currencyCode.uppercase(),
+                note = note,
+                timestamp = System.currentTimeMillis(),
+                isReturned = false,
+                returnedAt = null
             )
+            val id = container.loanDao.insert(entity)
             AppLogger.action("loan_saved", "id=$id currency=${currencyCode.uppercase()}")
             withContext(Dispatchers.Main) {
+                pendingUndo = UndoAction.DeleteInsertedLoan(entity.copy(id = id.toInt()))
                 transientState.value = transientState.value.copy(
                     entryInput = "",
-                    statusMessage = "Loan logged for $personName"
+                    snackbarNotice = SnackbarNotice(
+                        message = "Loan logged for $personName",
+                        undoLabel = "Undo"
+                    )
                 )
             }
         }
     }
 
     fun deleteTransaction(tx: TransactionEntity) {
+        transientState.value = transientState.value.copy(editingDraft = null)
         viewModelScope.launch(Dispatchers.IO) {
             container.transactionDao.delete(tx)
             AppLogger.action("transaction_deleted", "id=${tx.id} type=${tx.type}")
             withContext(Dispatchers.Main) {
-                showMessage("Entry removed")
+                pendingUndo = UndoAction.RestoreTransaction(tx)
+                transientState.value = transientState.value.copy(
+                    snackbarNotice = SnackbarNotice(
+                        message = "Entry deleted",
+                        undoLabel = "Undo"
+                    )
+                )
             }
         }
     }
@@ -605,18 +636,24 @@ class MeBudgetViewModel(
                 isReturned = existingIsReturned,
                 returnedAt = existingReturnedAt
             )
-            if (existingId == null) {
+            val insertedId = if (existingId == null) {
                 val id = container.loanDao.insert(entity)
                 AppLogger.action("loan_created", "id=$id currency=${currencyCode.uppercase()}")
+                id.toInt()
             } else {
                 container.loanDao.update(entity)
                 AppLogger.action("loan_updated", "id=$existingId currency=${currencyCode.uppercase()}")
+                null
             }
             withContext(Dispatchers.Main) {
+                pendingUndo = insertedId?.let { UndoAction.DeleteInsertedLoan(entity.copy(id = it)) }
                 transientState.value = transientState.value.copy(
                     showLoanDialog = false,
                     editingLoan = null,
-                    statusMessage = if (existingId == null) "Loan added for $cleanPerson" else "Loan updated"
+                    snackbarNotice = SnackbarNotice(
+                        message = if (existingId == null) "Loan added for $cleanPerson" else "Loan updated",
+                        undoLabel = if (existingId == null) "Undo" else null
+                    )
                 )
             }
         }
@@ -642,11 +679,21 @@ class MeBudgetViewModel(
     }
 
     fun deleteLoan(loan: LoanEntity) {
+        transientState.value = transientState.value.copy(
+            showLoanDialog = false,
+            editingLoan = null
+        )
         viewModelScope.launch(Dispatchers.IO) {
             container.loanDao.delete(loan)
             AppLogger.action("loan_deleted", "id=${loan.id}")
             withContext(Dispatchers.Main) {
-                showMessage("Loan removed")
+                pendingUndo = UndoAction.RestoreLoan(loan)
+                transientState.value = transientState.value.copy(
+                    snackbarNotice = SnackbarNotice(
+                        message = "Loan deleted",
+                        undoLabel = "Undo"
+                    )
+                )
             }
         }
     }
@@ -707,21 +754,33 @@ class MeBudgetViewModel(
                 AppLogger.action("category_updated", "id=$existingId")
             }
             withContext(Dispatchers.Main) {
+                pendingUndo = null
                 transientState.value = transientState.value.copy(
                     showAddBudgetDialog = false,
                     editingCategory = null,
-                    statusMessage = if (existingId == null) "Budget \"$cleanName\" added" else "Budget updated"
+                    snackbarNotice = SnackbarNotice(message = "Budget saved")
                 )
             }
         }
     }
 
     fun deleteCategory(category: CategoryEntity) {
+        transientState.value = transientState.value.copy(
+            showAddBudgetDialog = false,
+            editingCategory = null
+        )
         viewModelScope.launch(Dispatchers.IO) {
+            val linkedIds = container.transactionDao.getIdsByCategory(category.id)
             container.categoryDao.delete(category)
-            AppLogger.action("category_deleted", "id=${category.id}")
+            AppLogger.action("category_deleted", "id=${category.id} unlinked=${linkedIds.size}")
             withContext(Dispatchers.Main) {
-                showMessage("Deleted \"${category.name}\"")
+                pendingUndo = UndoAction.RestoreCategory(category, linkedIds)
+                transientState.value = transientState.value.copy(
+                    snackbarNotice = SnackbarNotice(
+                        message = "Deleted \"${category.name}\"",
+                        undoLabel = "Undo"
+                    )
+                )
             }
         }
     }
@@ -749,9 +808,10 @@ class MeBudgetViewModel(
             )
             AppLogger.action("exchange_rate_saved", "cycle=$cycleKey from=${fromCurrency.uppercase()}")
             withContext(Dispatchers.Main) {
+                pendingUndo = null
                 transientState.value = transientState.value.copy(
                     exchangeRatePromptCurrency = null,
-                    statusMessage = "Saved $fromCurrency rate for $cycleKey"
+                    snackbarNotice = SnackbarNotice(message = "Saved $fromCurrency rate for $cycleKey")
                 )
             }
         }
@@ -867,12 +927,56 @@ class MeBudgetViewModel(
         }
     }
 
-    fun showMessage(message: String) {
-        transientState.value = transientState.value.copy(statusMessage = message)
+    fun undoLastAction() {
+        val action = pendingUndo ?: return
+        pendingUndo = null
+        transientState.value = transientState.value.copy(snackbarNotice = null)
+        viewModelScope.launch(Dispatchers.IO) {
+            when (action) {
+                is UndoAction.RestoreTransaction -> {
+                    container.transactionDao.insert(action.transaction)
+                    AppLogger.action("undo_restore_transaction", "id=${action.transaction.id}")
+                    withContext(Dispatchers.Main) { showMessage("Entry restored") }
+                }
+                is UndoAction.DeleteInsertedTransaction -> {
+                    container.transactionDao.delete(action.transaction)
+                    AppLogger.action("undo_delete_inserted_transaction", "id=${action.transaction.id}")
+                    withContext(Dispatchers.Main) { showMessage("Entry undone") }
+                }
+                is UndoAction.RestoreCategory -> {
+                    val restoredId = container.categoryDao.insert(action.category).toInt()
+                    if (action.linkedTransactionIds.isNotEmpty()) {
+                        container.transactionDao.reassignCategory(action.linkedTransactionIds, restoredId)
+                    }
+                    AppLogger.action("undo_restore_category", "id=$restoredId relinked=${action.linkedTransactionIds.size}")
+                    withContext(Dispatchers.Main) { showMessage("Budget restored") }
+                }
+                is UndoAction.RestoreLoan -> {
+                    container.loanDao.insert(action.loan)
+                    AppLogger.action("undo_restore_loan", "id=${action.loan.id}")
+                    withContext(Dispatchers.Main) { showMessage("Loan restored") }
+                }
+                is UndoAction.DeleteInsertedLoan -> {
+                    container.loanDao.delete(action.loan)
+                    AppLogger.action("undo_delete_inserted_loan", "id=${action.loan.id}")
+                    withContext(Dispatchers.Main) { showMessage("Loan undone") }
+                }
+            }
+        }
+    }
+
+    fun showMessage(message: String, undoLabel: String? = null) {
+        if (undoLabel == null) {
+            pendingUndo = null
+        }
+        transientState.value = transientState.value.copy(
+            snackbarNotice = SnackbarNotice(message = message, undoLabel = undoLabel)
+        )
     }
 
     fun clearMessage() {
-        transientState.value = transientState.value.copy(statusMessage = null)
+        pendingUndo = null
+        transientState.value = transientState.value.copy(snackbarNotice = null)
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {

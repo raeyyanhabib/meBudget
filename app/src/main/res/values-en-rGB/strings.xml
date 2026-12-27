@@ -14,7 +14,7 @@
     <string name="spent_this_cycle">Spent this cycle</string>
     <string name="today">Today</string>
     <string name="monthly_summary">Monthly summary</string>
-    <string name="everything_budget_net">Everything Budget net remaining</string>
+    <string name="everything_budget_net">Remaining this cycle</string>
     <string name="expenses">Expenses</string>
     <string name="allowances">Allowances</string>
     <string name="categories">Categories</string>

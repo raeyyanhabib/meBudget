@@ -57,6 +57,12 @@ class CsvBackupTest {
         override suspend fun update(transaction: TransactionEntity) {
             insert(transaction)
         }
+        override suspend fun getIdsByCategory(categoryId: Int): List<Int> =
+            items.filter { it.categoryId == categoryId }.map { it.id }
+        override suspend fun reassignCategory(transactionIds: List<Int>, categoryId: Int) {
+            val ids = transactionIds.toSet()
+            items.replaceAll { tx -> if (tx.id in ids) tx.copy(categoryId = categoryId) else tx }
+        }
         override suspend fun delete(transaction: TransactionEntity) {
             items.removeAll { it.id == transaction.id }
         }

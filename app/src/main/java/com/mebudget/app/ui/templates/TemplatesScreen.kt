@@ -2,6 +2,7 @@ package com.mebudget.app.ui.templates
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,6 @@ fun TemplatesScreen(
     onBackClick: () -> Unit,
     onAddClick: () -> Unit,
     onEditClick: (CategoryEntity) -> Unit,
-    onDeleteClick: (CategoryEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -100,43 +100,30 @@ fun TemplatesScreen(
         ) {
             if (categories.isEmpty()) {
                 item(key = "empty") {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "No categories configured. Tap + to add a budget template.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                    Text(
+                        text = "No categories configured. Tap + to add a budget template.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
                 }
             } else {
-                item(key = "list_card") {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            categories.forEachIndexed { index, category ->
-                                TemplateRow(
-                                    category = category,
-                                    defaultCurrency = defaultCurrency,
-                                    onEdit = { onEditClick(category) },
-                                    onDelete = { onDeleteClick(category) }
-                                )
-                                if (index < categories.lastIndex) {
-                                    HorizontalDivider(
-                                        thickness = 1.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant
-                                    )
-                                }
-                            }
+                item(key = "list") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        categories.forEach { category ->
+                            TemplateRow(
+                                category = category,
+                                defaultCurrency = defaultCurrency,
+                                onEdit = { onEditClick(category) }
+                            )
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
                         }
                     }
                 }
@@ -149,15 +136,15 @@ fun TemplatesScreen(
 private fun TemplateRow(
     category: CategoryEntity,
     defaultCurrency: String,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onEdit: () -> Unit
 ) {
     val swatchColor = remember(category.colorHex) { parseHexColor(category.colorHex) }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            .clickable(onClick = onEdit)
+            .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -195,28 +182,11 @@ private fun TemplateRow(
             )
         }
 
-        IconButton(
-            onClick = onEdit,
-            modifier = Modifier.size(48.dp)
-        ) {
-            Icon(
-                imageVector = MeBudgetIcons.Edit,
-                contentDescription = stringResource(R.string.action_edit),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier.size(48.dp)
-        ) {
-            Icon(
-                imageVector = MeBudgetIcons.Delete,
-                contentDescription = stringResource(R.string.action_delete),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        Icon(
+            imageVector = MeBudgetIcons.ChevronRight,
+            contentDescription = stringResource(R.string.action_edit),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }

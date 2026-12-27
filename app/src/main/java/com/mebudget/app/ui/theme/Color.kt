@@ -56,16 +56,18 @@ val CoffeeStainFiberLight = Color(0xFF8C6B4F)
 val CoffeeStainWashDark = Color(0xFF5A4331)
 val CoffeeStainRingDark = Color(0xFF7A5D45)
 
-// Curated harmonious category swatch palette
-val CategorySwatchHexes: List<String> = listOf(
-    "#7C5A43", // Sepia Coffee
-    "#3B2A20", // Warm Espresso
-    "#9A7557", // Oat Caramel
-    "#5D6E5E", // Sage Leaf
-    "#4A6670", // Slate Blue
-    "#8C4A3E", // Terracotta
-    "#7A6A4F", // Olive Brass
-    "#5E5468"  // Plum Slate
+data class CategorySwatch(val hex: String, val label: String)
+
+// Curated harmonious category swatch palette with accessible names
+val CategorySwatches: List<CategorySwatch> = listOf(
+    CategorySwatch("#7C5A43", "Sepia Coffee"),
+    CategorySwatch("#3B2A20", "Warm Espresso"),
+    CategorySwatch("#9A7557", "Oat Caramel"),
+    CategorySwatch("#5D6E5E", "Sage Leaf"),
+    CategorySwatch("#4A6670", "Slate Blue"),
+    CategorySwatch("#8C4A3E", "Terracotta"),
+    CategorySwatch("#7A6A4F", "Olive Brass"),
+    CategorySwatch("#5E5468", "Plum Slate")
 )
 
 fun parseHexColor(hex: String): Color =

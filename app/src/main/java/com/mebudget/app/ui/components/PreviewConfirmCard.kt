@@ -45,7 +45,7 @@ fun PreviewConfirmCard(
     val isAllowance = parsed.type == "ALLOWANCE"
     val isLoan = parsed.type == "LOAN"
     val displayTitle = when {
-        isLoan -> "Loan · ${parsed.personName ?: "Person"}"
+        isLoan -> "Loan to ${parsed.personName ?: "Person"}"
         categoryName != null -> categoryName
         isAllowance -> "Allowance"
         else -> "Uncategorized"

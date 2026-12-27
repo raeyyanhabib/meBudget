@@ -29,12 +29,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -186,10 +190,18 @@ class MainActivity : AppCompatActivity() {
                     isAppLockEnabled = uiState.settings.appLockEnabled
                 }
 
-                LaunchedEffect(uiState.statusMessage) {
-                    val msg = uiState.statusMessage ?: return@LaunchedEffect
-                    snackbarHostState.showSnackbar(msg)
-                    viewModel.clearMessage()
+                LaunchedEffect(uiState.snackbarNotice?.id) {
+                    val notice = uiState.snackbarNotice ?: return@LaunchedEffect
+                    val result = snackbarHostState.showSnackbar(
+                        message = notice.message,
+                        actionLabel = notice.undoLabel,
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.undoLastAction()
+                    } else {
+                        viewModel.clearMessage()
+                    }
                 }
 
                 BackHandler(
@@ -217,7 +229,7 @@ class MainActivity : AppCompatActivity() {
                 CoffeePaperBackground(isDark = resolvedDarkTheme) {
                     when {
                         !appUnlocked -> LockedScreen(onUnlockClick = { triggerBiometricUnlock() })
-                        !uiState.isReady -> Box(modifier = Modifier.fillMaxSize())
+                        !uiState.isReady -> BrandedLoadingScreen()
                         !uiState.settings.onboardingComplete -> OnboardingScreen(
                             initialCurrency = uiState.settings.defaultCurrency,
                             onComplete = { seeds, customCategories, currency ->
@@ -230,7 +242,17 @@ class MainActivity : AppCompatActivity() {
                                     .fillMaxSize()
                                     .imePadding(),
                                 containerColor = Color.Transparent,
-                                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                                snackbarHost = {
+                                    SnackbarHost(hostState = snackbarHostState) { data ->
+                                        Snackbar(
+                                            snackbarData = data,
+                                            containerColor = Color(0xFF2B221C),
+                                            contentColor = Color(0xFFFAF6F1),
+                                            actionColor = Color(0xFFD2B49A),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                    }
+                                },
                                 bottomBar = {
                                     if (!uiState.showTemplatesScreen) {
                                         MeBudgetBottomBar(
@@ -249,7 +271,6 @@ class MainActivity : AppCompatActivity() {
                                         onBackClick = { viewModel.closeTemplatesScreen() },
                                         onAddClick = { viewModel.openAddBudgetDialog() },
                                         onEditClick = { viewModel.openEditCategoryDialog(it) },
-                                        onDeleteClick = { viewModel.deleteCategory(it) },
                                         modifier = contentModifier
                                     )
                                 } else {
@@ -275,7 +296,6 @@ class MainActivity : AppCompatActivity() {
                                                 onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
                                                 onSavePreviewClick = { viewModel.savePreviewEntry() },
                                                 onEditTransaction = { viewModel.openEditTransactionDialog(it) },
-                                                onDeleteTransaction = { viewModel.deleteTransaction(it) },
                                                 onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
                                                 onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
                                                 modifier = contentModifier
@@ -291,7 +311,6 @@ class MainActivity : AppCompatActivity() {
                                                 onAddLoanClick = { viewModel.openAddLoanDialog() },
                                                 onEditLoanClick = { viewModel.openEditLoanDialog(it) },
                                                 onToggleLoanReturned = { viewModel.toggleLoanReturned(it) },
-                                                onDeleteLoan = { viewModel.deleteLoan(it) },
                                                 modifier = contentModifier
                                             )
 
@@ -343,6 +362,7 @@ class MainActivity : AppCompatActivity() {
                                         onSave = { id, name, limit, keywords, colorHex ->
                                             viewModel.upsertCategory(id, name, limit, keywords, colorHex)
                                         },
+                                        onDelete = { viewModel.deleteCategory(it) },
                                         onDismiss = { viewModel.dismissCategoryDialog() }
                                     )
                                 }
@@ -363,15 +383,22 @@ class MainActivity : AppCompatActivity() {
                                                 note = note
                                             )
                                         },
+                                        onDelete = { viewModel.deleteLoan(it) },
                                         onDismiss = { viewModel.dismissLoanDialog() }
                                     )
                                 }
 
                                 uiState.editingDraft?.let { draft ->
+                                    val existingTx = draft.existingTransactionId?.let { id ->
+                                        uiState.todayTransactions.firstOrNull { it.id == id }
+                                    }
                                     EditEntryDialog(
                                         draft = draft,
                                         categories = uiState.categories,
                                         onSave = { viewModel.saveEditedDraft(it) },
+                                        onDelete = existingTx?.let { tx ->
+                                            { viewModel.deleteTransaction(tx) }
+                                        },
                                         onDismiss = { viewModel.dismissEditDraft() }
                                     )
                                 }
@@ -549,6 +576,30 @@ private fun BottomNavItem(
             color = tint,
             modifier = Modifier.padding(top = 2.dp)
         )
+    }
+}
+
+@Composable
+private fun BrandedLoadingScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
 

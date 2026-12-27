@@ -24,7 +24,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -46,11 +46,12 @@ import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetUiState
 import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetMonoStyles
+import kotlin.math.roundToInt
 
 /**
  * Latte & Espresso Monthly Summary (Budget) screen.
- * Houses the discreet Expenses | Loans sub-option so Loans stays tucked away
- * inside Budget rather than cluttering the main Log screen or bottom bar.
+ * Flattened editorial layout sitting directly on the coffee-paper canvas.
+ * Houses the discreet Expenses | Loans sub-option inside Budget.
  */
 @Composable
 fun SummaryScreen(
@@ -63,7 +64,6 @@ fun SummaryScreen(
     onAddLoanClick: () -> Unit,
     onEditLoanClick: (LoanEntity) -> Unit,
     onToggleLoanReturned: (LoanEntity) -> Unit,
-    onDeleteLoan: (LoanEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val defaultCurrency = uiState.settings.defaultCurrency
@@ -125,8 +125,7 @@ fun SummaryScreen(
                     defaultCurrency = defaultCurrency,
                     onAddLoanClick = onAddLoanClick,
                     onEditLoanClick = onEditLoanClick,
-                    onToggleLoanReturned = onToggleLoanReturned,
-                    onDeleteLoan = onDeleteLoan
+                    onToggleLoanReturned = onToggleLoanReturned
                 )
             } else {
                 ExpensesSubView(
@@ -180,19 +179,20 @@ private fun ExpensesSubView(
     onEditCategoryClick: (CategoryEntity) -> Unit,
     onManageTemplatesClick: () -> Unit
 ) {
-    val cardSurface = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+    val totalCycleSpent = uiState.selectedCycleSpent
+    val hasAllowance = uiState.selectedCycleAllowances > 0.0
+    val isOverAllowance = hasAllowance && uiState.selectedCycleNetRemaining < 0.0
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         if (uiState.recentCyclesOldestFirst.isNotEmpty()) {
             item(key = "cycle_tabs") {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = cardSurface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -209,7 +209,7 @@ private fun ExpensesSubView(
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.secondary
                                 } else {
-                                    cardSurface
+                                    Color.Transparent
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -234,82 +234,109 @@ private fun ExpensesSubView(
             }
         }
 
-        item(key = "everything_budget") {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = cardSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
+        // Flattened hero summary directly on the paper canvas
+        item(key = "cycle_balance_hero") {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Text(
+                    text = if (hasAllowance) {
+                        stringResource(R.string.everything_budget_net)
+                    } else {
+                        stringResource(R.string.spent_this_cycle)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val heroAmount = if (hasAllowance) {
+                    uiState.selectedCycleNetRemaining
+                } else {
+                    uiState.selectedCycleSpent
+                }
+                Text(
+                    text = Formatters.formatMoney(heroAmount, defaultCurrency),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = if (isOverAllowance) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+
+                if (!hasAllowance) {
                     Text(
-                        text = stringResource(R.string.everything_budget_net),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Log an allowance (e.g. 'got 15000 allowance') to track remaining balance",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                } else if (isOverAllowance) {
                     Text(
-                        text = Formatters.formatMoney(
-                            uiState.selectedCycleNetRemaining,
-                            defaultCurrency
-                        ),
-                        style = MaterialTheme.typography.displayMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = "Over allowance by ${
+                            Formatters.formatMoney(-uiState.selectedCycleNetRemaining, defaultCurrency)
+                        }",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
                     )
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.expenses),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = Formatters.formatMoney(
-                                    uiState.selectedCycleSpent,
-                                    defaultCurrency
-                                ),
-                                style = MeBudgetMonoStyles.monoMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.allowances),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = Formatters.formatMoney(
-                                    uiState.selectedCycleAllowances,
-                                    defaultCurrency,
-                                    showPlus = uiState.selectedCycleAllowances > 0.0
-                                ),
-                                style = MeBudgetMonoStyles.monoMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.expenses),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = Formatters.formatMoney(
+                                uiState.selectedCycleSpent,
+                                defaultCurrency
+                            ),
+                            style = MeBudgetMonoStyles.monoMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.allowances),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = Formatters.formatMoney(
+                                uiState.selectedCycleAllowances,
+                                defaultCurrency,
+                                showPlus = uiState.selectedCycleAllowances > 0.0
+                            ),
+                            style = MeBudgetMonoStyles.monoMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
                     }
                 }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(top = 12.dp),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
             }
         }
 
+        // Foreign exchange rate banner (kept visually distinct as an actionable prompt)
         uiState.selectedCycleForeignCurrencies.forEach { foreignCode ->
             val savedRate = uiState.selectedCycleRates[foreignCode]
             item(key = "rate_$foreignCode") {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = cardSurface,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                     border = BorderStroke(
                         1.dp,
                         if (savedRate == null) {
@@ -382,54 +409,58 @@ private fun ExpensesSubView(
             }
         }
 
-        item(key = "categories_card") {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = cardSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
+        // Flattened Categories section with progress bars on every row
+        item(key = "categories_section") {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Text(
+                        text = stringResource(R.string.categories),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    TextButton(
+                        onClick = onManageTemplatesClick,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = stringResource(R.string.categories),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = stringResource(R.string.manage_templates),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        TextButton(
-                            onClick = onManageTemplatesClick,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.manage_templates),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
                     }
+                }
 
-                    if (uiState.selectedCycleCategorySpends.isEmpty()) {
-                        Text(
-                            text = "No budget categories yet. Tap + to create one.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (uiState.selectedCycleCategorySpends.isEmpty()) {
+                    Text(
+                        text = "No budget categories yet. Open Manage templates to create one.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                } else {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    uiState.selectedCycleCategorySpends.forEachIndexed { index, summary ->
+                        CategoryProgressRow(
+                            summary = summary,
+                            totalCycleSpent = totalCycleSpent,
+                            defaultCurrency = defaultCurrency,
+                            useAlternateBar = index % 2 == 1,
+                            onClick = { onEditCategoryClick(summary.category) }
                         )
-                    } else {
-                        uiState.selectedCycleCategorySpends.forEachIndexed { index, summary ->
-                            CategoryProgressRow(
-                                summary = summary,
-                                defaultCurrency = defaultCurrency,
-                                useAlternateBar = index % 2 == 1,
-                                onClick = { onEditCategoryClick(summary.category) }
-                            )
-                        }
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
                     }
                 }
             }
@@ -443,149 +474,129 @@ private fun LoansSubView(
     defaultCurrency: String,
     onAddLoanClick: () -> Unit,
     onEditLoanClick: (LoanEntity) -> Unit,
-    onToggleLoanReturned: (LoanEntity) -> Unit,
-    onDeleteLoan: (LoanEntity) -> Unit
+    onToggleLoanReturned: (LoanEntity) -> Unit
 ) {
-    val cardSurface = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item(key = "loans_summary") {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = cardSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Text(
+                        text = stringResource(R.string.loans_outstanding),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = onAddLoanClick,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.loans_outstanding),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Icon(
+                            imageVector = MeBudgetIcons.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .size(16.dp)
                         )
-                        TextButton(
-                            onClick = onAddLoanClick,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Icon(
-                                imageVector = MeBudgetIcons.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .padding(end = 4.dp)
-                                    .size(16.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.action_add_loan),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    if (uiState.outstandingLoansByCurrency.isEmpty()) {
                         Text(
-                            text = Formatters.formatMoney(0.0, defaultCurrency),
+                            text = stringResource(R.string.action_add_loan),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                if (uiState.outstandingLoansByCurrency.isEmpty()) {
+                    Text(
+                        text = Formatters.formatMoney(0.0, defaultCurrency),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                } else {
+                    uiState.outstandingLoansByCurrency.entries.forEach { (currency, total) ->
+                        Text(
+                            text = Formatters.formatMoney(total, currency),
                             style = MaterialTheme.typography.displayMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                    } else {
-                        uiState.outstandingLoansByCurrency.entries.forEach { (currency, total) ->
-                            Text(
-                                text = Formatters.formatMoney(total, currency),
-                                style = MaterialTheme.typography.displayMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Open",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = uiState.activeLoanCount.toString(),
-                                style = MeBudgetMonoStyles.monoMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Received",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = uiState.settledLoanCount.toString(),
-                                style = MeBudgetMonoStyles.monoMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
                     }
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Open",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = uiState.activeLoanCount.toString(),
+                            style = MeBudgetMonoStyles.monoMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Received",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = uiState.settledLoanCount.toString(),
+                            style = MeBudgetMonoStyles.monoMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(top = 12.dp),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
             }
         }
 
         if (uiState.loans.isEmpty()) {
             item(key = "loans_empty") {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = cardSurface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "No loans logged yet. Say or type \"loaned 1500 to Ali\" on the Log screen, or tap Add loan above.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)
-                    )
-                }
+                Text(
+                    text = "No loans logged yet. Say or type \"loaned 1500 to Ali\" on the Log screen, or tap Add loan above.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
             }
         } else {
             item(key = "loans_checklist") {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = cardSurface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        uiState.loans.forEachIndexed { index, loan ->
-                            LoanChecklistRow(
-                                loan = loan,
-                                onToggleReturned = { onToggleLoanReturned(loan) },
-                                onClick = { onEditLoanClick(loan) },
-                                onDelete = { onDeleteLoan(loan) }
-                            )
-                            if (index < uiState.loans.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
-                            }
-                        }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    uiState.loans.forEach { loan ->
+                        LoanChecklistRow(
+                            loan = loan,
+                            onToggleReturned = { onToggleLoanReturned(loan) },
+                            onClick = { onEditLoanClick(loan) }
+                        )
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
                     }
                 }
             }
@@ -597,27 +608,16 @@ private fun LoansSubView(
 private fun LoanChecklistRow(
     loan: LoanEntity,
     onToggleReturned: () -> Unit,
-    onClick: () -> Unit,
-    onDelete: () -> Unit
+    onClick: () -> Unit
 ) {
     val settled = loan.isReturned
-    val subtitle = buildString {
-        if (loan.note.isNotBlank()) {
-            append(loan.note)
-            append(" · ")
-        }
-        append(Formatters.formatDateTime(loan.timestamp))
-        loan.returnedAt?.let { returnedTime ->
-            append(" · Received ")
-            append(Formatters.formatDateTime(returnedTime))
-        }
-    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 60.dp)
             .clickable(onClick = onClick)
-            .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(
@@ -633,7 +633,8 @@ private fun LoanChecklistRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 4.dp)
+                .padding(horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 text = loan.personName,
@@ -648,35 +649,43 @@ private fun LoanChecklistRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (loan.note.isNotBlank()) {
+                Text(
+                    text = loan.note,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            loan.returnedAt?.let { returnedTime ->
+                Text(
+                    text = "Received ${Formatters.formatDateTime(returnedTime)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
-        Text(
-            text = Formatters.formatMoney(loan.amount, loan.currencyCode),
-            style = MeBudgetMonoStyles.monoMedium,
-            color = if (settled) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
+        Column(
+            horizontalAlignment = Alignment.End,
             modifier = Modifier.padding(start = 8.dp)
-        )
-
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier.size(48.dp)
         ) {
-            Icon(
-                imageVector = MeBudgetIcons.Delete,
-                contentDescription = stringResource(R.string.action_delete),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier.size(16.dp)
+            Text(
+                text = Formatters.formatMoney(loan.amount, loan.currencyCode),
+                style = MeBudgetMonoStyles.monoMedium,
+                color = if (settled) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+            Text(
+                text = Formatters.formatDateTime(loan.timestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -685,24 +694,31 @@ private fun LoanChecklistRow(
 @Composable
 private fun CategoryProgressRow(
     summary: CategorySpendSummary,
+    totalCycleSpent: Double,
     defaultCurrency: String,
     useAlternateBar: Boolean,
     onClick: () -> Unit
 ) {
     val cap = summary.category.monthlyLimit
     val spent = summary.spentInDefaultCurrency
-    val fraction = if (cap != null && cap > 0.0) {
-        (spent / cap).toFloat().coerceIn(0f, 1f)
-    } else {
-        0f
+    val isCapped = cap != null && cap > 0.0
+    val overCap = isCapped && spent > cap!!
+    val fraction = when {
+        isCapped -> (spent / cap!!).toFloat().coerceIn(0f, 1f)
+        totalCycleSpent > 0.0 -> (spent / totalCycleSpent).toFloat().coerceIn(0f, 1f)
+        else -> 0f
     }
-    val overCap = cap != null && cap > 0.0 && spent > cap
+    val statusText = when {
+        overCap -> "Over cap"
+        isCapped -> "${((spent / cap!!) * 100.0).roundToInt()}% of cap"
+        else -> "Tap to set cap"
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
+            .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
@@ -716,9 +732,9 @@ private fun CategoryProgressRow(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = if (cap != null && cap > 0.0) {
+                text = if (isCapped) {
                     "${Formatters.formatMoney(spent, defaultCurrency)} / ${
-                        Formatters.formatMoney(cap, "")
+                        Formatters.formatMoney(cap!!, "")
                     }".trim()
                 } else {
                     Formatters.formatMoney(spent, defaultCurrency)
@@ -732,30 +748,39 @@ private fun CategoryProgressRow(
             )
         }
 
-        if (cap != null && cap > 0.0) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(3.dp)
+                )
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxWidth(fraction)
                     .height(5.dp)
                     .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(2.dp)
+                        color = when {
+                            overCap -> MaterialTheme.colorScheme.error
+                            !isCapped -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                            useAlternateBar -> MaterialTheme.colorScheme.secondary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                        shape = RoundedCornerShape(3.dp)
                     )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(fraction)
-                        .height(5.dp)
-                        .background(
-                            color = when {
-                                overCap -> MaterialTheme.colorScheme.error
-                                useAlternateBar -> MaterialTheme.colorScheme.secondary
-                                else -> MaterialTheme.colorScheme.primary
-                            },
-                            shape = RoundedCornerShape(2.dp)
-                        )
-                )
-            }
+            )
         }
+
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (overCap) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
     }
 }

@@ -30,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,7 +74,6 @@ fun HomeScreen(
     onEditPreviewClick: () -> Unit,
     onSavePreviewClick: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
-    onDeleteTransaction: (TransactionEntity) -> Unit,
     onSwitchToMidMonthCycle: (Int) -> Unit,
     onKeepFirstOfMonthCycle: () -> Unit,
     modifier: Modifier = Modifier
@@ -87,8 +85,6 @@ fun HomeScreen(
         lastPreview = uiState.parsedPreview
         lastRawInput = uiState.entryInput.trim()
     }
-
-    val cardSurface = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
 
     Column(modifier = modifier.fillMaxSize()) {
         // Minimal centered brand header
@@ -259,43 +255,30 @@ fun HomeScreen(
 
             if (uiState.todayTransactions.isEmpty()) {
                 item(key = "today_empty") {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = cardSurface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Type or tap the mic below to log your first entry today.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)
-                        )
-                    }
+                    Text(
+                        text = "Type or tap the mic below to log your first entry today.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
                 }
             } else {
-                item(key = "today_list_card") {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = cardSurface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            uiState.todayTransactions.forEachIndexed { index, tx ->
-                                TodayTransactionRow(
-                                    transaction = tx,
-                                    category = tx.categoryId?.let { uiState.categoriesById[it] },
-                                    onClick = { onEditTransaction(tx) },
-                                    onDelete = { onDeleteTransaction(tx) }
-                                )
-                                if (index < uiState.todayTransactions.lastIndex) {
-                                    HorizontalDivider(
-                                        thickness = 1.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant
-                                    )
-                                }
-                            }
+                item(key = "today_list") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        uiState.todayTransactions.forEach { tx ->
+                            TodayTransactionRow(
+                                transaction = tx,
+                                category = tx.categoryId?.let { uiState.categoriesById[it] },
+                                onClick = { onEditTransaction(tx) }
+                            )
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
                         }
                     }
                 }
@@ -425,8 +408,7 @@ private fun QuickEntryInputRow(
 private fun TodayTransactionRow(
     transaction: TransactionEntity,
     category: CategoryEntity?,
-    onClick: () -> Unit,
-    onDelete: () -> Unit
+    onClick: () -> Unit
 ) {
     val isAllowance = transaction.type == "ALLOWANCE"
     val title = when {
@@ -434,22 +416,15 @@ private fun TodayTransactionRow(
         category != null -> category.name
         else -> "Uncategorized"
     }
-    val subtitle = buildString {
-        if (transaction.note.isNotBlank()) {
-            append(transaction.note)
-            append(" · ")
-        }
-        append(Formatters.formatTime(transaction.timestamp))
-    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 58.dp)
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(
             imageVector = MeBudgetIcons.categoryIconFor(title),
@@ -470,38 +445,35 @@ private fun TodayTransactionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (transaction.note.isNotBlank()) {
+                Text(
+                    text = transaction.note,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
-        Text(
-            text = Formatters.formatMoney(
-                transaction.amount,
-                transaction.currencyCode,
-                showPlus = isAllowance
-            ),
-            style = MeBudgetMonoStyles.monoMedium,
-            color = if (isAllowance) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
-        )
-
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier.size(48.dp)
-        ) {
-            Icon(
-                imageVector = MeBudgetIcons.Delete,
-                contentDescription = stringResource(R.string.action_delete),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier.size(16.dp)
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = Formatters.formatMoney(
+                    transaction.amount,
+                    transaction.currencyCode,
+                    showPlus = isAllowance
+                ),
+                style = MeBudgetMonoStyles.monoMedium,
+                color = if (isAllowance) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            )
+            Text(
+                text = Formatters.formatTime(transaction.timestamp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

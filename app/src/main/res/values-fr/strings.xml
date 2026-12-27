@@ -14,7 +14,7 @@
     <string name="spent_this_cycle">Dépensé ce cycle</string>
     <string name="today">Aujourd\'hui</string>
     <string name="monthly_summary">Résumé mensuel</string>
-    <string name="everything_budget_net">Solde net global</string>
+    <string name="everything_budget_net">Restant ce cycle</string>
     <string name="expenses">Dépenses</string>
     <string name="allowances">Allocations</string>
     <string name="categories">Catégories</string>

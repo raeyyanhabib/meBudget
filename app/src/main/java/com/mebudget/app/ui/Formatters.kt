@@ -49,7 +49,7 @@ object MeBudgetOptions {
 
 object Formatters {
     private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a")
-    private val dateTimeFormatter = DateTimeFormatter.ofPattern("MMM d · h:mm a")
+    private val dateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, h:mm a")
     private val shortMonthFormatter = DateTimeFormatter.ofPattern("MMM")
 
     fun formatMoney(
