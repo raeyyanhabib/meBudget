@@ -296,6 +296,7 @@ class MainActivity : AppCompatActivity() {
                                                 onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
                                                 onSavePreviewClick = { viewModel.savePreviewEntry() },
                                                 onEditTransaction = { viewModel.openEditTransactionDialog(it) },
+                                                onDeleteTransaction = { viewModel.deleteTransaction(it) },
                                                 onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
                                                 onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
                                                 modifier = contentModifier
@@ -338,6 +339,7 @@ class MainActivity : AppCompatActivity() {
                                                         if (enabled) appUnlocked = true
                                                     }
                                                 },
+                                                onRestoreDeletedTransaction = { viewModel.restoreDeletedTransaction(it) },
                                                 onExportCsvClick = {
                                                     AppLogger.action("csv_export_click")
                                                     suppressNextAutoLock = true

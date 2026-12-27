@@ -32,11 +32,11 @@
     <string name="app_theme">ظاہری شکل</string>
     <string name="voice_language">آواز کی زبان</string>
     <string name="autocorrect_keywords">خودکار اصلاح</string>
-    <string name="autocorrect_subtitle">معمولی املا کی غلطیاں درست کریں</string>
     <string name="biometric_lock">بائیومیٹرک لاک</string>
     <string name="biometric_lock_subtitle">فنگر پرنٹ یا ڈیوائس پن</string>
     <string name="export_csv">CSV ایکسپورٹ</string>
     <string name="import_csv">CSV امپورٹ</string>
+    <string name="recently_deleted">حالیہ حذف شدہ</string>
     <string name="app_lock_title">meBudget ان لاک کریں</string>
     <string name="app_lock_subtitle">اپنا مقامی بجٹ دیکھنے کے لیے تصدیق کریں</string>
     <string name="tab_expenses">اخراجات</string>

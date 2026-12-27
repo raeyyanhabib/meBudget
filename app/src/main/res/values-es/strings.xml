@@ -32,11 +32,11 @@
     <string name="app_theme">Apariencia</string>
     <string name="voice_language">Idioma de voz</string>
     <string name="autocorrect_keywords">Autocorregir palabras</string>
-    <string name="autocorrect_subtitle">Corrige errores tipográficos</string>
     <string name="biometric_lock">Bloqueo biométrico</string>
     <string name="biometric_lock_subtitle">Huella o PIN del dispositivo</string>
     <string name="export_csv">Exportar CSV</string>
     <string name="import_csv">Importar CSV</string>
+    <string name="recently_deleted">Eliminados recientemente</string>
     <string name="app_lock_title">Desbloquear meBudget</string>
     <string name="app_lock_subtitle">Autentícate para ver tu presupuesto local</string>
     <string name="tab_expenses">Gastos</string>

@@ -32,11 +32,11 @@
     <string name="app_theme">Appearance</string>
     <string name="voice_language">Voice language</string>
     <string name="autocorrect_keywords">Autocorrect keywords</string>
-    <string name="autocorrect_subtitle">Fix minor typos automatically</string>
     <string name="biometric_lock">Biometric lock</string>
     <string name="biometric_lock_subtitle">Fingerprint or device PIN</string>
     <string name="export_csv">Export CSV</string>
     <string name="import_csv">Import CSV</string>
+    <string name="recently_deleted">Recently deleted</string>
     <string name="app_lock_title">Unlock meBudget</string>
     <string name="app_lock_subtitle">Authenticate to view your local budget</string>
     <string name="tab_expenses">Expenses</string>

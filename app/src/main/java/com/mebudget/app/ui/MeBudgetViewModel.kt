@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mebudget.app.AppContainer
 import com.mebudget.app.data.local.CategoryEntity
+import com.mebudget.app.data.local.DeletedTransactionEntity
 import com.mebudget.app.data.local.ExchangeRateEntity
 import com.mebudget.app.data.local.LoanEntity
 import com.mebudget.app.data.local.TransactionEntity
@@ -61,7 +62,10 @@ data class SnackbarNotice(
 )
 
 private sealed interface UndoAction {
-    data class RestoreTransaction(val transaction: TransactionEntity) : UndoAction
+    data class RestoreTransaction(
+        val transaction: TransactionEntity,
+        val deletedRecordId: Int? = null
+    ) : UndoAction
     data class DeleteInsertedTransaction(val transaction: TransactionEntity) : UndoAction
     data class RestoreCategory(
         val category: CategoryEntity,
@@ -102,6 +106,9 @@ data class MeBudgetUiState(
     val activeLoanCount: Int = 0,
     val settledLoanCount: Int = 0,
     val outstandingLoansByCurrency: Map<String, Double> = emptyMap(),
+
+    // Undo history (last 10 deleted entries, shown in Settings)
+    val recentlyDeletedTransactions: List<DeletedTransactionEntity> = emptyList(),
 
     // Quick entry & voice
     val entryInput: String = "",
@@ -185,10 +192,14 @@ class MeBudgetViewModel(
     val uiState: StateFlow<MeBudgetUiState> = combine(
         container.settingsDataStore.settingsFlow,
         container.categoryDao.observeAll(),
-        container.loanDao.observeAll(),
+        combine(
+            container.loanDao.observeAll(),
+            container.deletedTransactionDao.observeRecent(),
+            ::Pair
+        ),
         cycleDataFlow,
         transientState
-    ) { settings, categories, loans, cycleData, ui ->
+    ) { settings, categories, (loans, recentlyDeleted), cycleData, ui ->
         val categoriesById = categories.associateBy { it.id }
         val defaultCurrency = settings.defaultCurrency
         val currentRatesMap = cycleData.currentRates.associate { it.fromCurrency to it.toDefaultRate }
@@ -289,6 +300,7 @@ class MeBudgetViewModel(
             activeLoanCount = activeLoans.size,
             settledLoanCount = settledCount,
             outstandingLoansByCurrency = outstandingByCurrency,
+            recentlyDeletedTransactions = recentlyDeleted,
             entryInput = ui.entryInput,
             parsedPreview = parsedPreview,
             isListening = ui.isListening,
@@ -568,18 +580,58 @@ class MeBudgetViewModel(
     }
 
     fun deleteTransaction(tx: TransactionEntity) {
+        val categoryName = uiState.value.categoriesById[tx.categoryId]?.name
         transientState.value = transientState.value.copy(editingDraft = null)
         viewModelScope.launch(Dispatchers.IO) {
             container.transactionDao.delete(tx)
+            val deletedRecordId = container.deletedTransactionDao.insert(
+                DeletedTransactionEntity(
+                    originalId = tx.id,
+                    type = tx.type,
+                    amount = tx.amount,
+                    currencyCode = tx.currencyCode,
+                    categoryId = tx.categoryId,
+                    categoryName = categoryName,
+                    rawText = tx.rawText,
+                    note = tx.note,
+                    timestamp = tx.timestamp,
+                    deletedAt = System.currentTimeMillis()
+                )
+            ).toInt()
+            container.deletedTransactionDao.trimToLastTen()
             AppLogger.action("transaction_deleted", "id=${tx.id} type=${tx.type}")
             withContext(Dispatchers.Main) {
-                pendingUndo = UndoAction.RestoreTransaction(tx)
+                pendingUndo = UndoAction.RestoreTransaction(tx, deletedRecordId)
                 transientState.value = transientState.value.copy(
                     snackbarNotice = SnackbarNotice(
                         message = "Entry deleted",
                         undoLabel = "Undo"
                     )
                 )
+            }
+        }
+    }
+
+    fun restoreDeletedTransaction(item: DeletedTransactionEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val validCategoryIds = container.categoryDao.getAll().map { it.id }.toSet()
+            val safeCategoryId = item.categoryId?.takeIf { it in validCategoryIds }
+            container.transactionDao.insert(
+                TransactionEntity(
+                    id = 0,
+                    type = item.type,
+                    amount = item.amount,
+                    currencyCode = item.currencyCode,
+                    categoryId = safeCategoryId,
+                    rawText = item.rawText,
+                    note = item.note,
+                    timestamp = item.timestamp
+                )
+            )
+            container.deletedTransactionDao.deleteById(item.id)
+            AppLogger.action("deleted_entry_restored", "type=${item.type}")
+            withContext(Dispatchers.Main) {
+                showMessage("Entry restored")
             }
         }
     }
@@ -934,7 +986,12 @@ class MeBudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             when (action) {
                 is UndoAction.RestoreTransaction -> {
-                    container.transactionDao.insert(action.transaction)
+                    val validCategoryIds = container.categoryDao.getAll().map { it.id }.toSet()
+                    val safeTx = action.transaction.copy(
+                        categoryId = action.transaction.categoryId?.takeIf { it in validCategoryIds }
+                    )
+                    container.transactionDao.insert(safeTx)
+                    action.deletedRecordId?.let { container.deletedTransactionDao.deleteById(it) }
                     AppLogger.action("undo_restore_transaction", "id=${action.transaction.id}")
                     withContext(Dispatchers.Main) { showMessage("Entry restored") }
                 }

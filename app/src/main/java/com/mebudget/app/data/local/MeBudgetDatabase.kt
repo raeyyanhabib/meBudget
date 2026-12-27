@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CategoryEntity::class,
         TransactionEntity::class,
         ExchangeRateEntity::class,
-        LoanEntity::class
+        LoanEntity::class,
+        DeletedTransactionEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class MeBudgetDatabase : RoomDatabase() {
@@ -22,6 +23,7 @@ abstract class MeBudgetDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun exchangeRateDao(): ExchangeRateDao
     abstract fun loanDao(): LoanDao
+    abstract fun deletedTransactionDao(): DeletedTransactionDao
 
     companion object {
         private const val DATABASE_NAME = "mebudget.db"
@@ -51,13 +53,39 @@ abstract class MeBudgetDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `deleted_transactions` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `originalId` INTEGER NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `currencyCode` TEXT NOT NULL,
+                        `categoryId` INTEGER,
+                        `categoryName` TEXT,
+                        `rawText` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `deletedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_deleted_transactions_deletedAt` " +
+                        "ON `deleted_transactions` (`deletedAt`)"
+                )
+            }
+        }
+
         fun create(context: Context): MeBudgetDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 MeBudgetDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

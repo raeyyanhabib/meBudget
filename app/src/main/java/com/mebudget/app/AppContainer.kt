@@ -4,6 +4,7 @@ import android.content.Context
 import com.mebudget.app.data.backup.CsvExporter
 import com.mebudget.app.data.backup.CsvImporter
 import com.mebudget.app.data.local.CategoryDao
+import com.mebudget.app.data.local.DeletedTransactionDao
 import com.mebudget.app.data.local.ExchangeRateDao
 import com.mebudget.app.data.local.LoanDao
 import com.mebudget.app.data.local.MeBudgetDatabase
@@ -35,6 +36,10 @@ class AppContainer(context: Context) {
 
     val loanDao: LoanDao by lazy {
         database.loanDao()
+    }
+
+    val deletedTransactionDao: DeletedTransactionDao by lazy {
+        database.deletedTransactionDao()
     }
 
     val settingsDataStore: SettingsDataStore by lazy {

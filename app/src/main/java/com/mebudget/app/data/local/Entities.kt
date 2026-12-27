@@ -58,3 +58,21 @@ data class LoanEntity(
     val isReturned: Boolean = false,   // checklist completion status
     val returnedAt: Long? = null       // epoch millis when marked received
 )
+
+@Entity(
+    tableName = "deleted_transactions",
+    indices = [Index("deletedAt")]
+)
+data class DeletedTransactionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val originalId: Int,
+    val type: String,                  // "EXPENSE" | "ALLOWANCE"
+    val amount: Double,
+    val currencyCode: String,
+    val categoryId: Int?,
+    val categoryName: String?,
+    val rawText: String,
+    val note: String,
+    val timestamp: Long,
+    val deletedAt: Long
+)

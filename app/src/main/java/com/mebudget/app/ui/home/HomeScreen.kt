@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,23 +29,31 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
@@ -64,6 +73,7 @@ import com.mebudget.app.ui.theme.MeBudgetMonoStyles
  * - Transparent root so the procedural dried coffee-stain paper shows through.
  * - Slightly larger, subtly raised Microphone button for one-thumb logging.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     uiState: MeBudgetUiState,
@@ -74,6 +84,7 @@ fun HomeScreen(
     onEditPreviewClick: () -> Unit,
     onSavePreviewClick: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
+    onDeleteTransaction: (TransactionEntity) -> Unit,
     onSwitchToMidMonthCycle: (Int) -> Unit,
     onKeepFirstOfMonthCycle: () -> Unit,
     modifier: Modifier = Modifier
@@ -151,11 +162,34 @@ fun HomeScreen(
                             )
                         }
                     }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(top = 18.dp),
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
+                    if (uiState.todayTransactions.isNotEmpty() || uiState.parsedPreview != null) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(top = 18.dp),
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = uiState.parsedPreview != null,
+                        enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                        exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
+                    ) {
+                        val active = uiState.parsedPreview ?: lastPreview
+                        if (active != null) {
+                            PreviewConfirmCard(
+                                parsed = active,
+                                categoryName = active.categoryId?.let { uiState.categoriesById[it]?.name },
+                                rawInput = if (uiState.parsedPreview != null) {
+                                    uiState.entryInput.trim()
+                                } else {
+                                    lastRawInput
+                                },
+                                onEdit = onEditPreviewClick,
+                                onSave = onSavePreviewClick,
+                                modifier = Modifier.padding(top = 16.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -205,30 +239,6 @@ fun HomeScreen(
                 }
             }
 
-            // Smoothly animated PreviewConfirmCard (shown only while input is active)
-            item(key = "preview_card") {
-                AnimatedVisibility(
-                    visible = uiState.parsedPreview != null,
-                    enter = fadeIn(tween(180)) + expandVertically(tween(200)),
-                    exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
-                ) {
-                    val active = uiState.parsedPreview ?: lastPreview
-                    if (active != null) {
-                        PreviewConfirmCard(
-                            parsed = active,
-                            categoryName = active.categoryId?.let { uiState.categoriesById[it]?.name },
-                            rawInput = if (uiState.parsedPreview != null) {
-                                uiState.entryInput.trim()
-                            } else {
-                                lastRawInput
-                            },
-                            onEdit = onEditPreviewClick,
-                            onSave = onSavePreviewClick
-                        )
-                    }
-                }
-            }
-
             // Today's entries section
             item(key = "today_header") {
                 Row(
@@ -257,9 +267,14 @@ fun HomeScreen(
                 item(key = "today_empty") {
                     Text(
                         text = "Type or tap the mic below to log your first entry today.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            textDecoration = TextDecoration.None
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 28.dp)
                     )
                 }
             } else {
@@ -270,15 +285,65 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
                         uiState.todayTransactions.forEach { tx ->
-                            TodayTransactionRow(
-                                transaction = tx,
-                                category = tx.categoryId?.let { uiState.categoriesById[it] },
-                                onClick = { onEditTransaction(tx) }
-                            )
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
+                            key(tx.id) {
+                                var dismissed by remember(tx.id) { mutableStateOf(false) }
+                                val dismissState = rememberSwipeToDismissBoxState(
+                                    positionalThreshold = { totalDistance -> totalDistance * 0.55f },
+                                    confirmValueChange = { value ->
+                                        if (value == SwipeToDismissBoxValue.EndToStart && !dismissed) {
+                                            dismissed = true
+                                            onDeleteTransaction(tx)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                )
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    enableDismissFromStartToEnd = false,
+                                    enableDismissFromEndToStart = true,
+                                    backgroundContent = {
+                                        val isDeleting = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    if (isDeleting) MaterialTheme.colorScheme.error
+                                                    else Color.Transparent
+                                                )
+                                                .padding(end = 20.dp),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            if (isDeleting) {
+                                                Icon(
+                                                    imageVector = MeBudgetIcons.Delete,
+                                                    contentDescription = stringResource(R.string.action_delete),
+                                                    tint = MaterialTheme.colorScheme.onError,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    content = {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(MaterialTheme.colorScheme.background)
+                                        ) {
+                                            TodayTransactionRow(
+                                                transaction = tx,
+                                                category = tx.categoryId?.let { uiState.categoriesById[it] },
+                                                onClick = { onEditTransaction(tx) }
+                                            )
+                                        }
+                                    }
+                                )
+                                HorizontalDivider(
+                                    thickness = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
                         }
                     }
                 }

@@ -32,11 +32,11 @@
     <string name="app_theme">المظهر</string>
     <string name="voice_language">لغة الصوت</string>
     <string name="autocorrect_keywords">تصحيح الكلمات تلقائياً</string>
-    <string name="autocorrect_subtitle">تصحيح الأخطاء الإملائية البسيطة</string>
     <string name="biometric_lock">القفل البيومتري</string>
     <string name="biometric_lock_subtitle">بصمة الإصبع أو رمز الجهاز</string>
     <string name="export_csv">تصدير CSV</string>
     <string name="import_csv">استيراد CSV</string>
+    <string name="recently_deleted">المحذوفة مؤخراً</string>
     <string name="app_lock_title">فتح meBudget</string>
     <string name="app_lock_subtitle">تحقق من هويتك لعرض ميزانيتك المحلية</string>
     <string name="tab_expenses">المصروفات</string>
