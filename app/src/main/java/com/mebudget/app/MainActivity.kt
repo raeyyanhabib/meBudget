@@ -134,6 +134,11 @@ class MainActivity : AppCompatActivity() {
             context = this,
             onPartialResult = { partial -> viewModel.setVoiceListening(true, partial) },
             onFinalResult = { finalText -> viewModel.onVoiceFinalResult(finalText) },
+            onNoSpeech = {
+                AppLogger.action("voice_no_speech")
+                viewModel.setVoiceListening(false, "")
+                viewModel.showMessage("No speech detected.")
+            },
             onError = { errorCode ->
                 AppLogger.warn("Voice capture failed errorCode=$errorCode")
                 viewModel.setVoiceListening(false, "")
