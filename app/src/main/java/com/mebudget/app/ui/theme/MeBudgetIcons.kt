@@ -185,16 +185,6 @@ object MeBudgetIcons {
         }
     }
 
-    val Edit: ImageVector by lazy {
-        strokeIcon("Edit") {
-            sPath {
-                moveTo(4f, 20f); lineTo(4f, 16f); lineTo(15.5f, 4.5f); lineTo(19.5f, 8.5f)
-                lineTo(8f, 20f); close()
-                moveTo(13.5f, 6.5f); lineTo(17.5f, 10.5f)
-            }
-        }
-    }
-
     val Lock: ImageVector by lazy {
         strokeIcon("Lock") {
             sPath {

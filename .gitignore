@@ -1,5 +1,6 @@
 # Gradle files
 .gradle/
+.kotlin/
 build/
 **/build/
 gradle-app.setting
@@ -27,6 +28,7 @@ output-metadata.json
 # Signing keys
 *.jks
 *.keystore
+keystore.properties
 
 # Logs & OS junk
 *.log

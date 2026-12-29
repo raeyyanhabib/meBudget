@@ -27,7 +27,7 @@ This roadmap takes **meBudget** from its current source code to a live, verified
 Run this checklist on at least one physical Android 12+ phone (**with Airplane Mode ON**):
 
 - [ ] **Cold start speed:** Opens directly to the **Log** screen quickly (< ~600 ms on modern devices).
-- [ ] **Header check:** No "Offline" badge appears anywhere; **`+` Add budget** button is visible and functional on the **Log** screen.
+- [ ] **Header check:** No "Offline" badge appears anywhere; **`meBudget`** is centered on the Log screen with clean minimal layout.
 - [ ] **Text quick entry:** Type `450 lunch uni` → Preview card appears → Edit works → Save commits to Today's list and updates cycle balance.
 - [ ] **Preview visibility:** Preview card is hidden when the input box is empty.
 - [ ] **Voice quick entry (Airplane Mode):**
@@ -110,15 +110,14 @@ Prepare these assets for Google Play Console:
 
 Even an offline app **must** have a hosted Privacy Policy URL (required because `RECORD_AUDIO` is declared).
 
-1. **Create `docs/privacy-policy.md`** (or `privacy.html`) stating clearly:
+1. **Privacy Policy Ready in Repo:** Both `docs/privacy-policy.md` and standalone zero-JS `privacy-policy/index.html` already exist in the repo, stating clearly:
    - meBudget requests **no `INTERNET` permission**.
    - All transactions, categories, exchange rates, and preferences stay strictly on the user's device.
    - `RECORD_AUDIO` is used solely for Android's on-device speech recognizer; audio is never recorded, stored, or transmitted by meBudget.
    - CSV backups are created only when the user manually chooses **Export CSV** via Android's Storage Access Framework.
    - Zero ads, zero analytics, zero accounts, zero third-party SDKs.
-2. **Host Free via GitHub Pages:**
-   - Because `raeyyanhabib/meBudget` is **public**, enable **Settings → Pages → Deploy from branch (`main`, `/docs`)**.
-   - Your Privacy Policy URL becomes: `https://raeyyanhabib.github.io/meBudget/privacy-policy.html` (or `.md` rendered by Pages).
+2. **Host Free via Vercel or GitHub Pages:**
+   - Deploy `privacy-policy/` on **Vercel** (zero-config static site) or enable **Settings → Pages** on GitHub for `raeyyanhabib/meBudget`.
 3. **Google Play Data Safety Form Answers:**
    - *Does your app collect or share any of the required user data types?* → **No**
    - *Audio / Voice:* Not collected, not shared (processed ephemerally on-device by the OS speech recognizer).

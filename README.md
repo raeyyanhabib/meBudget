@@ -22,7 +22,11 @@ Ultra-fast, **100% offline** personal expense & allowance tracker for Android �
 - **Expense-First + Optional Allowances:** Master *Everything Budget* plus optional category caps and non-rigid allowance logging for net remaining balance.
 - **Multi-Currency (Offline):** Foreign-currency entries preserve their original amount and currency code. Cycle exchange rates are entered locally by the user and saved per cycle.
 - **Flexible Billing Cycles & History:** Default 1st-to-1st cycle, custom reset day (`1–28`), mid-month onboarding prompt, and 3+ months of browsable history.
-- **Local CSV Backup & Restore:** Export/import via Android's Storage Access Framework (SAF) with header validation, missing-category creation, and duplicate detection (`timestamp + amount + rawText`).
+- **Coffee Paper & Dark Espresso Themes:** Follows the system theme by default with an in-app **Appearance** switcher (`System`, `Light` papery off-white with subtle procedural coffee stains, `Dark` espresso).
+- **Safer Deletes, Swipe-to-Delete & Undo History:** Swipe left on any expense to reveal a red bin and delete with a brief **Undo** snackbar; restore any of your last 10 deleted entries from **Settings → Recently deleted** (persisted in Room v3).
+- **Past-Day & Full History:** **Today** stays focused on the Log screen; an animated down-arrow expands **Yesterday** inline and opens a searchable, date-grouped **All expenses** screen for editing or deleting any past entry.
+- **Loans Checklist:** Log `"loaned 1500 to Ali"` by text or voice and track repayment inside **Budget → Loans**.
+- **Local CSV Backup & Restore:** Export/import via Android's Storage Access Framework (SAF) with OWASP formula-injection neutralization, header validation, missing-category creation, and duplicate detection (`timestamp + amount + rawText`).
 - **Optional App Lock:** Off by default. Uses native `BiometricPrompt` (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`).
 
 ---
@@ -45,39 +49,51 @@ Ultra-fast, **100% offline** personal expense & allowance tracker for Android �
 
 ```text
 app/
+├── schemas/                                 # Exported Room SQLite schemas (v2, v3) for migrations
 ├── src/main/
 │   ├── AndroidManifest.xml                  # RECORD_AUDIO only; NO INTERNET permission
 │   ├── res/
-│   │   ├── values/                          # en-US strings & AppCompat theme
+│   │   ├── font/                            # Bundled SIL-OFL fonts (Crimson Pro, PT Sans, IBM Plex Mono)
+│   │   ├── mipmap-anydpi/                   # Adaptive & monochrome launcher icons
+│   │   ├── values/                          # en-US strings & light splash theme
+│   │   ├── values-night/                    # Dark Espresso splash theme
 │   │   ├── values-{en-rGB,fr,de,es,ar,ur}/  # Localized strings (RTL for ar, ur)
-│   │   └── xml/locales_config.xml           # Android 13+ per-app language config
+│   │   └── xml/                             # locales_config.xml & data_extraction_rules.xml
 │   └── java/com/mebudget/app/
 │       ├── AppContainer.kt                  # Manual lazy DI container
 │       ├── MeBudgetApp.kt                   # Application subclass
 │       ├── MainActivity.kt                  # AppCompatActivity + Compose host
 │       ├── data/
-│       │   ├── local/                       # Room entities, DAOs, database
-│       │   ├── prefs/                       # SettingsDataStore
+│       │   ├── local/                       # Room entities, DAOs (incl. LoanDao, DeletedTransactionDao), DB v3
+│       │   ├── prefs/                       # SettingsDataStore (theme, language, cycle, lock)
 │       │   └── backup/                      # CsvExporter & CsvImporter
 │       ├── domain/
-│       │   ├── parser/                      # FuzzyMatcher & TransactionParser
-│       │   ├── voice/                       # OnDeviceVoiceManager (3s timeout)
+│       │   ├── parser/                      # FuzzyMatcher, TriggerDictionary & TransactionParser
+│       │   ├── voice/                       # OnDeviceVoiceManager (3s timeout, silent-guard)
 │       │   ├── security/                    # AppLockManager (BiometricPrompt)
 │       │   └── cycle/                       # BillingCycleHelper
+│       ├── util/
+│       │   └── AppLogger.kt                 # Privacy-safe local Logcat logger
 │       └── ui/
-│           ├── Formatters.kt                # Currency, rate, ordinal & cycle label formatters
-│           ├── MeBudgetViewModel.kt         # Reactive StateFlow VM (Room, DataStore, CSV)
-│           ├── theme/                       # Latte & Espresso palette, shapes, fonts, icons
-│           ├── components/                  # VoiceBar, PreviewConfirmCard, Category/Entry/Rate dialogs
-│           ├── home/                        # Minimal Log screen (+ Add Budget, Today's entries)
-│           ├── summary/                     # Monthly summary + 3-month switcher + category bars
-│           ├── templates/                   # Category templates, caps, multilingual keywords
-│           └── settings/                    # 4-section Settings (Cycle, Language, Security, Backup)
-├── src/test/                                # Starter JUnit unit tests
+│           ├── Formatters.kt                # Currency, rate, ordinal & day-header formatters
+│           ├── MeBudgetViewModel.kt         # Reactive StateFlow VM (Room, DataStore, CSV, Undo)
+│           ├── theme/                       # Coffee Paper & Dark Espresso palette, shapes, fonts, icons
+│           ├── components/                  # CoffeePaperBackground, SwipeableTransactionRow, VoiceBar, dialogs
+│           ├── onboarding/                  # First-launch currency & category template picker
+│           ├── home/                        # Minimal Log screen (Today, expandable Yesterday, Quick Entry)
+│           ├── history/                     # Searchable, date-grouped All Expenses history screen
+│           ├── summary/                     # Monthly summary, progress bars & discreet Loans sub-tab
+│           ├── templates/                   # Category templates, caps & removable keyword chips
+│           └── settings/                    # Decluttered 4-section Settings + Recently deleted recovery
+├── src/test/                                # JUnit unit tests (parser, billing cycle, CSV backup)
 └── build.gradle.kts
 docs/
 ├── PRD.md                                   # Full Product Requirements Document
-└── PLAY_STORE_SHIPPING_PLAN.md              # Start-to-finish Google Play Store roadmap
+├── PLAY_STORE_SHIPPING_PLAN.md              # Start-to-finish Google Play Store roadmap
+├── privacy-policy.md                        # Markdown privacy policy
+└── meBudget-presentation.pptx               # 8-slide coffee-themed deck (scenarios & palettes)
+privacy-policy/
+└── index.html                               # Standalone Vercel-ready privacy policy page
 ```
 
 ---
