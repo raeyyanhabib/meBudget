@@ -13,6 +13,8 @@
     <string name="action_delete">حذف</string>
     <string name="spent_this_cycle">المصروف في هذه الدورة</string>
     <string name="today">اليوم</string>
+    <string name="yesterday">أمس</string>
+    <string name="all_expenses">جميع المصروفات</string>
     <string name="monthly_summary">الملخص الشهري</string>
     <string name="everything_budget_net">المتبقي في هذه الدورة</string>
     <string name="expenses">المصروفات</string>

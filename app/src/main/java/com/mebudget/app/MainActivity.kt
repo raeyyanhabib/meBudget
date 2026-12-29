@@ -68,6 +68,7 @@ import com.mebudget.app.ui.components.AddEditLoanDialog
 import com.mebudget.app.ui.components.CoffeePaperBackground
 import com.mebudget.app.ui.components.EditEntryDialog
 import com.mebudget.app.ui.components.ExchangeRateDialog
+import com.mebudget.app.ui.history.AllExpensesScreen
 import com.mebudget.app.ui.home.HomeScreen
 import com.mebudget.app.ui.onboarding.OnboardingScreen
 import com.mebudget.app.ui.settings.SettingsScreen
@@ -207,6 +208,7 @@ class MainActivity : AppCompatActivity() {
                 BackHandler(
                     enabled = appUnlocked && uiState.isReady && uiState.settings.onboardingComplete &&
                         (uiState.showTemplatesScreen ||
+                            uiState.showAllExpensesScreen ||
                             (uiState.activeTab == AppTab.BUDGET && uiState.budgetSubTab == BudgetSubTab.LOANS) ||
                             uiState.activeTab != AppTab.LOG)
                 ) {
@@ -214,6 +216,10 @@ class MainActivity : AppCompatActivity() {
                         uiState.showTemplatesScreen -> {
                             AppLogger.action("system_back_close_templates")
                             viewModel.closeTemplatesScreen()
+                        }
+                        uiState.showAllExpensesScreen -> {
+                            AppLogger.action("system_back_close_all_expenses")
+                            viewModel.closeAllExpensesScreen()
                         }
                         uiState.activeTab == AppTab.BUDGET && uiState.budgetSubTab == BudgetSubTab.LOANS -> {
                             AppLogger.action("system_back_loans_to_expenses")
@@ -254,7 +260,7 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 },
                                 bottomBar = {
-                                    if (!uiState.showTemplatesScreen) {
+                                    if (!uiState.showTemplatesScreen && !uiState.showAllExpensesScreen) {
                                         MeBudgetBottomBar(
                                             activeTab = uiState.activeTab,
                                             onTabSelected = { viewModel.selectTab(it) }
@@ -271,6 +277,15 @@ class MainActivity : AppCompatActivity() {
                                         onBackClick = { viewModel.closeTemplatesScreen() },
                                         onAddClick = { viewModel.openAddBudgetDialog() },
                                         onEditClick = { viewModel.openEditCategoryDialog(it) },
+                                        modifier = contentModifier
+                                    )
+                                } else if (uiState.showAllExpensesScreen) {
+                                    AllExpensesScreen(
+                                        transactions = uiState.allTransactions,
+                                        categoriesById = uiState.categoriesById,
+                                        onBackClick = { viewModel.closeAllExpensesScreen() },
+                                        onEditTransaction = { viewModel.openEditTransactionDialog(it) },
+                                        onDeleteTransaction = { viewModel.deleteTransaction(it) },
                                         modifier = contentModifier
                                     )
                                 } else {
@@ -297,6 +312,7 @@ class MainActivity : AppCompatActivity() {
                                                 onSavePreviewClick = { viewModel.savePreviewEntry() },
                                                 onEditTransaction = { viewModel.openEditTransactionDialog(it) },
                                                 onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                                onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
                                                 onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
                                                 onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
                                                 modifier = contentModifier
@@ -391,9 +407,7 @@ class MainActivity : AppCompatActivity() {
                                 }
 
                                 uiState.editingDraft?.let { draft ->
-                                    val existingTx = draft.existingTransactionId?.let { id ->
-                                        uiState.todayTransactions.firstOrNull { it.id == id }
-                                    }
+                                    val existingTx = draft.existingTransaction
                                     EditEntryDialog(
                                         draft = draft,
                                         categories = uiState.categories,

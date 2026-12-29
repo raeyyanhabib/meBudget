@@ -47,7 +47,8 @@ data class EditableDraft(
     val rawText: String,
     val personName: String = "",
     val existingTransactionId: Int? = null,
-    val existingTimestamp: Long? = null
+    val existingTimestamp: Long? = null,
+    val existingTransaction: TransactionEntity? = null
 )
 
 data class CategorySpendSummary(
@@ -80,6 +81,7 @@ data class MeBudgetUiState(
     val activeTab: AppTab = AppTab.LOG,
     val budgetSubTab: BudgetSubTab = BudgetSubTab.EXPENSES,
     val showTemplatesScreen: Boolean = false,
+    val showAllExpensesScreen: Boolean = false,
     val settings: UserSettings = UserSettings(),
     val categories: List<CategoryEntity> = emptyList(),
     val categoriesById: Map<Int, CategoryEntity> = emptyMap(),
@@ -89,6 +91,9 @@ data class MeBudgetUiState(
     val currentCycleAllowances: Double = 0.0,
     val currentCycleNetRemaining: Double = 0.0,
     val todayTransactions: List<TransactionEntity> = emptyList(),
+    val yesterdayTransactions: List<TransactionEntity> = emptyList(),
+    val allTransactions: List<TransactionEntity> = emptyList(),
+    val hasPastTransactions: Boolean = false,
     val showMidMonthCyclePrompt: Boolean = false,
 
     // Summary (selected cycle from last 3 months, oldest -> newest)
@@ -132,6 +137,7 @@ private data class TransientUiState(
     val activeTab: AppTab = AppTab.LOG,
     val budgetSubTab: BudgetSubTab = BudgetSubTab.EXPENSES,
     val showTemplatesScreen: Boolean = false,
+    val showAllExpensesScreen: Boolean = false,
     val selectedCycleOffset: Int = 0, // 0 = current, 1 = prev, 2 = two months ago
     val entryInput: String = "",
     val isListening: Boolean = false,
@@ -195,11 +201,12 @@ class MeBudgetViewModel(
         combine(
             container.loanDao.observeAll(),
             container.deletedTransactionDao.observeRecent(),
-            ::Pair
+            container.transactionDao.observeAll(),
+            ::Triple
         ),
         cycleDataFlow,
         transientState
-    ) { settings, categories, (loans, recentlyDeleted), cycleData, ui ->
+    ) { settings, categories, (loans, recentlyDeleted, allTxs), cycleData, ui ->
         val categoriesById = categories.associateBy { it.id }
         val defaultCurrency = settings.defaultCurrency
         val currentRatesMap = cycleData.currentRates.associate { it.fromCurrency to it.toDefaultRate }
@@ -221,8 +228,12 @@ class MeBudgetViewModel(
             .sumOf { convertAmount(it, currentRatesMap) }
 
         val zoneId = ZoneId.systemDefault()
-        val todayStartMillis = LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant().toEpochMilli()
-        val todayTransactions = cycleData.currentTransactions.filter { it.timestamp >= todayStartMillis }
+        val todayDate = LocalDate.now(zoneId)
+        val todayStartMillis = todayDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val yesterdayStartMillis = todayDate.minusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val todayTransactions = allTxs.filter { it.timestamp >= todayStartMillis }
+        val yesterdayTransactions = allTxs.filter { it.timestamp in yesterdayStartMillis until todayStartMillis }
+        val hasPastTransactions = allTxs.any { it.timestamp < todayStartMillis }
 
         // Selected cycle totals (Summary screen)
         val selectedSpent = cycleData.selectedTransactions
@@ -280,6 +291,7 @@ class MeBudgetViewModel(
             activeTab = ui.activeTab,
             budgetSubTab = ui.budgetSubTab,
             showTemplatesScreen = ui.showTemplatesScreen,
+            showAllExpensesScreen = ui.showAllExpensesScreen,
             settings = settings,
             categories = categories,
             categoriesById = categoriesById,
@@ -287,6 +299,9 @@ class MeBudgetViewModel(
             currentCycleAllowances = currentAllowances,
             currentCycleNetRemaining = currentAllowances - currentSpent,
             todayTransactions = todayTransactions,
+            yesterdayTransactions = yesterdayTransactions,
+            allTransactions = allTxs,
+            hasPastTransactions = hasPastTransactions,
             showMidMonthCyclePrompt = showMidMonthPrompt,
             recentCyclesOldestFirst = cycleData.recentCyclesOldestFirst,
             selectedCycleKey = cycleData.selectedCycle.cycleKey,
@@ -348,7 +363,8 @@ class MeBudgetViewModel(
         AppLogger.action("tab_selected", "tab=${tab.name}")
         transientState.value = transientState.value.copy(
             activeTab = tab,
-            showTemplatesScreen = false
+            showTemplatesScreen = false,
+            showAllExpensesScreen = false
         )
     }
 
@@ -359,12 +375,25 @@ class MeBudgetViewModel(
 
     fun openTemplatesScreen() {
         AppLogger.action("open_templates")
-        transientState.value = transientState.value.copy(showTemplatesScreen = true)
+        transientState.value = transientState.value.copy(
+            showTemplatesScreen = true,
+            showAllExpensesScreen = false
+        )
     }
 
     fun closeTemplatesScreen() {
         AppLogger.action("close_templates")
         transientState.value = transientState.value.copy(showTemplatesScreen = false)
+    }
+
+    fun openAllExpensesScreen() {
+        AppLogger.action("open_all_expenses")
+        transientState.value = transientState.value.copy(showAllExpensesScreen = true)
+    }
+
+    fun closeAllExpensesScreen() {
+        AppLogger.action("close_all_expenses")
+        transientState.value = transientState.value.copy(showAllExpensesScreen = false)
     }
 
     fun selectCycleKey(cycleKey: String) {
@@ -424,7 +453,8 @@ class MeBudgetViewModel(
                 note = tx.note,
                 rawText = tx.rawText,
                 existingTransactionId = tx.id,
-                existingTimestamp = tx.timestamp
+                existingTimestamp = tx.timestamp,
+                existingTransaction = tx
             )
         )
     }

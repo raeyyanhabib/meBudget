@@ -13,6 +13,8 @@
     <string name="action_delete">Delete</string>
     <string name="spent_this_cycle">Spent this cycle</string>
     <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="all_expenses">All expenses</string>
     <string name="monthly_summary">Monthly summary</string>
     <string name="everything_budget_net">Remaining this cycle</string>
     <string name="expenses">Expenses</string>

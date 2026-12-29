@@ -45,6 +45,8 @@ class CsvBackupTest {
 
         override fun observeByRange(startMillis: Long, endMillis: Long): Flow<List<TransactionEntity>> =
             MutableStateFlow(items.filter { it.timestamp in startMillis until endMillis })
+        override fun observeAll(): Flow<List<TransactionEntity>> =
+            MutableStateFlow(items.sortedByDescending { it.timestamp })
         override suspend fun getAll(): List<TransactionEntity> = items.toList()
         override suspend fun existsDuplicate(timestamp: Long, amount: Double, rawText: String): Boolean =
             items.any { it.timestamp == timestamp && it.amount == amount && it.rawText == rawText }

@@ -2,6 +2,11 @@ package com.mebudget.app.ui.home
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -9,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,27 +33,22 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -57,12 +56,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
-import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.TransactionEntity
 import com.mebudget.app.domain.parser.ParsedTransaction
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetUiState
 import com.mebudget.app.ui.components.PreviewConfirmCard
+import com.mebudget.app.ui.components.SwipeableTransactionRow
 import com.mebudget.app.ui.components.VoiceBar
 import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetMonoStyles
@@ -70,10 +69,9 @@ import com.mebudget.app.ui.theme.MeBudgetMonoStyles
 /**
  * Default, minimal Quick Entry screen (Papery Off-White Coffee).
  * - Centered "meBudget" title with no top-bar "+" or "Offline" badge.
- * - Transparent root so the procedural dried coffee-stain paper shows through.
- * - Slightly larger, subtly raised Microphone button for one-thumb logging.
+ * - Shows Today's entries by default with an animated down-arrow to expand Yesterday,
+ *   plus a "See all expenses" link inside the expanded section to browse/edit any past date.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     uiState: MeBudgetUiState,
@@ -85,6 +83,7 @@ fun HomeScreen(
     onSavePreviewClick: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
+    onOpenAllExpensesClick: () -> Unit,
     onSwitchToMidMonthCycle: (Int) -> Unit,
     onKeepFirstOfMonthCycle: () -> Unit,
     modifier: Modifier = Modifier
@@ -96,6 +95,8 @@ fun HomeScreen(
         lastPreview = uiState.parsedPreview
         lastRawInput = uiState.entryInput.trim()
     }
+
+    var yesterdayExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         // Minimal centered brand header
@@ -285,63 +286,107 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
                         uiState.todayTransactions.forEach { tx ->
-                            key(tx.id) {
-                                var dismissed by remember(tx.id) { mutableStateOf(false) }
-                                val dismissState = rememberSwipeToDismissBoxState(
-                                    positionalThreshold = { totalDistance -> totalDistance * 0.55f },
-                                    confirmValueChange = { value ->
-                                        if (value == SwipeToDismissBoxValue.EndToStart && !dismissed) {
-                                            dismissed = true
-                                            onDeleteTransaction(tx)
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    }
-                                )
-                                SwipeToDismissBox(
-                                    state = dismissState,
-                                    enableDismissFromStartToEnd = false,
-                                    enableDismissFromEndToStart = true,
-                                    backgroundContent = {
-                                        val isDeleting = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(
-                                                    if (isDeleting) MaterialTheme.colorScheme.error
-                                                    else Color.Transparent
-                                                )
-                                                .padding(end = 20.dp),
-                                            contentAlignment = Alignment.CenterEnd
-                                        ) {
-                                            if (isDeleting) {
-                                                Icon(
-                                                    imageVector = MeBudgetIcons.Delete,
-                                                    contentDescription = stringResource(R.string.action_delete),
-                                                    tint = MaterialTheme.colorScheme.onError,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                        }
-                                    },
-                                    content = {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(MaterialTheme.colorScheme.background)
-                                        ) {
-                                            TodayTransactionRow(
+                            SwipeableTransactionRow(
+                                transaction = tx,
+                                category = tx.categoryId?.let { uiState.categoriesById[it] },
+                                onClick = { onEditTransaction(tx) },
+                                onDelete = { onDeleteTransaction(tx) }
+                            )
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Animated scroll-down control for Yesterday & older expenses
+            if (uiState.hasPastTransactions) {
+                item(key = "past_expenses_toggle") {
+                    val yesterdayLabel = stringResource(R.string.yesterday)
+                    val toggleLabel = when {
+                        yesterdayExpanded -> "Hide ${yesterdayLabel.lowercase()}"
+                        uiState.yesterdayTransactions.isNotEmpty() ->
+                            "$yesterdayLabel (${uiState.yesterdayTransactions.size})"
+                        else -> "Previous entries"
+                    }
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AnimatedDownArrowButton(
+                            label = toggleLabel,
+                            expanded = yesterdayExpanded,
+                            onClick = { yesterdayExpanded = !yesterdayExpanded }
+                        )
+
+                        AnimatedVisibility(
+                            visible = yesterdayExpanded,
+                            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                            exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = yesterdayLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = when (uiState.yesterdayTransactions.size) {
+                                            0 -> "No entries"
+                                            1 -> "1 entry"
+                                            else -> "${uiState.yesterdayTransactions.size} entries"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                if (uiState.yesterdayTransactions.isEmpty()) {
+                                    Text(
+                                        text = "No entries yesterday.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 12.dp)
+                                    )
+                                } else {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        HorizontalDivider(
+                                            thickness = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant
+                                        )
+                                        uiState.yesterdayTransactions.forEach { tx ->
+                                            SwipeableTransactionRow(
                                                 transaction = tx,
                                                 category = tx.categoryId?.let { uiState.categoriesById[it] },
-                                                onClick = { onEditTransaction(tx) }
+                                                onClick = { onEditTransaction(tx) },
+                                                onDelete = { onDeleteTransaction(tx) }
+                                            )
+                                            HorizontalDivider(
+                                                thickness = 1.dp,
+                                                color = MaterialTheme.colorScheme.outlineVariant
                                             )
                                         }
                                     }
-                                )
-                                HorizontalDivider(
-                                    thickness = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant
+                                }
+
+                                AnimatedDownArrowButton(
+                                    label = "See all expenses (${uiState.allTransactions.size})",
+                                    expanded = false,
+                                    onClick = onOpenAllExpensesClick,
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
                                 )
                             }
                         }
@@ -384,6 +429,59 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AnimatedDownArrowButton(
+    label: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bobOffset by rememberInfiniteTransition(label = "down_arrow_bob").animateFloat(
+        initialValue = 0f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bob_offset"
+    )
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(200),
+        label = "chevron_rotation"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Icon(
+                imageVector = MeBudgetIcons.ChevronDown,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(18.dp)
+                    .graphicsLayer {
+                        translationY = if (expanded) 0f else bobOffset.dp.toPx()
+                        rotationZ = rotation
+                    }
+            )
         }
     }
 }
@@ -465,81 +563,6 @@ private fun QuickEntryInputRow(
                     modifier = Modifier.size(23.dp)
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun TodayTransactionRow(
-    transaction: TransactionEntity,
-    category: CategoryEntity?,
-    onClick: () -> Unit
-) {
-    val isAllowance = transaction.type == "ALLOWANCE"
-    val title = when {
-        isAllowance -> "Allowance"
-        category != null -> category.name
-        else -> "Uncategorized"
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp)
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            imageVector = MeBudgetIcons.categoryIconFor(title),
-            contentDescription = null,
-            tint = if (isAllowance) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.size(20.dp)
-        )
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (transaction.note.isNotBlank()) {
-                Text(
-                    text = transaction.note,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = Formatters.formatMoney(
-                    transaction.amount,
-                    transaction.currencyCode,
-                    showPlus = isAllowance
-                ),
-                style = MeBudgetMonoStyles.monoMedium,
-                color = if (isAllowance) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-            Text(
-                text = Formatters.formatTime(transaction.timestamp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

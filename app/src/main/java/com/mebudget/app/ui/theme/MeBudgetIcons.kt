@@ -84,6 +84,14 @@ object MeBudgetIcons {
         }
     }
 
+    val ChevronDown: ImageVector by lazy {
+        strokeIcon("ChevronDown") {
+            sPath(strokeWidth = 1.9f) {
+                moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f)
+            }
+        }
+    }
+
     val EditNote: ImageVector by lazy {
         strokeIcon("EditNote") {
             sPath {

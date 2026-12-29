@@ -17,6 +17,9 @@ interface TransactionDao {
     fun observeByRange(startMillis: Long, endMillis: Long): Flow<List<TransactionEntity>>
 
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
+    fun observeAll(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     suspend fun getAll(): List<TransactionEntity>
 
     @Query(

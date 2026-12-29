@@ -13,6 +13,8 @@
     <string name="action_delete">Löschen</string>
     <string name="spent_this_cycle">Ausgegeben im Zyklus</string>
     <string name="today">Heute</string>
+    <string name="yesterday">Gestern</string>
+    <string name="all_expenses">Alle Ausgaben</string>
     <string name="monthly_summary">Monatsübersicht</string>
     <string name="everything_budget_net">Verbleibend im Zyklus</string>
     <string name="expenses">Ausgaben</string>
