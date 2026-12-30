@@ -1,5 +1,6 @@
 package com.mebudget.app.widget
 
+/** Intent action constants and unique PendingIntent request codes for all Quick Log widgets. */
 object QuickLogActions {
     const val ACTION_QUICK_LOG_TEXT = "com.mebudget.app.action.QUICK_LOG_TEXT"
     const val ACTION_QUICK_LOG_VOICE = "com.mebudget.app.action.QUICK_LOG_VOICE"

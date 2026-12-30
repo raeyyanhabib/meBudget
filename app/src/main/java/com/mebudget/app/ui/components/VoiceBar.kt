@@ -97,14 +97,14 @@ fun VoiceBar(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = partialText.ifBlank { "Listening…" },
+                    text = partialText.ifBlank { stringResource(R.string.quick_log_listening) },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Tap check or pause 3s to finish",
+                    text = stringResource(R.string.quick_log_voice_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1

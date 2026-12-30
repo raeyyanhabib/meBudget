@@ -370,9 +370,6 @@ class MeBudgetViewModel(
         val activeGiven = activeLoans.filter { it.direction != LoanDirection.TAKEN }
         val activeTaken = activeLoans.filter { it.direction == LoanDirection.TAKEN }
 
-        val outstandingByCurrency = activeLoans
-            .groupBy { it.currencyCode.uppercase(Locale.ROOT) }
-            .mapValues { (_, items) -> items.sumOf { it.amount } }
         val toReceiveByCurrency = activeGiven
             .groupBy { it.currencyCode.uppercase(Locale.ROOT) }
             .mapValues { (_, items) -> items.sumOf { it.amount } }
@@ -404,14 +401,12 @@ class MeBudgetViewModel(
             loans = loans,
             activeLoanCount = activeLoans.size,
             settledLoanCount = loans.size - activeLoans.size,
-            outstandingLoansByCurrency = outstandingByCurrency,
             toReceiveByCurrency = toReceiveByCurrency,
             toGiveBackByCurrency = toGiveBackByCurrency,
             openToReceiveCount = activeGiven.size,
             openToGiveBackCount = activeTaken.size,
             showResetDayLoanReminder = showResetReminder,
-            reminderCycleKey = currentCycle.cycleKey,
-            cycleResetDay = cycleResetDay
+            reminderCycleKey = currentCycle.cycleKey
         )
     }
         .flowOn(Dispatchers.Default)

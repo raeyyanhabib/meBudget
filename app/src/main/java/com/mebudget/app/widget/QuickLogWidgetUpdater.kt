@@ -7,6 +7,7 @@ import com.mebudget.app.MeBudgetApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Refreshes every active instance of all 6 Quick Log widgets (4x1 and 2x2 in 3 styles). */
 object QuickLogWidgetUpdater {
     private val providers = listOf(
         Triple(QuickLogWidgetProvider::class.java, WidgetStyle.APP_THEME, WidgetFormFactor.BAR_4X1),

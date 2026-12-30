@@ -236,6 +236,7 @@ app/
 └── build.gradle.kts
 docs/
 ├── PRD.md
+├── PROJECT_MAP.md
 ├── PLAY_STORE_SHIPPING_PLAN.md
 ├── privacy-policy.md
 └── meBudget-presentation.pptx

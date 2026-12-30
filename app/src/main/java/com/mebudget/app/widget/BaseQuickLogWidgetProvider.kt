@@ -9,6 +9,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
+/**
+ * Shared AppWidgetProvider base for all 6 Quick Log widgets.
+ * Uses goAsync() on IO to read settings and any pending draft before rendering via [QuickLogWidgetRenderer].
+ */
 abstract class BaseQuickLogWidgetProvider(
     private val style: WidgetStyle,
     private val formFactor: WidgetFormFactor = WidgetFormFactor.BAR_4X1

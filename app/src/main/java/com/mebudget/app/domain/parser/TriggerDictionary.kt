@@ -55,10 +55,6 @@ object TriggerDictionary {
         "payback", "se", "liya", "liye", "lena"
     )
 
-    val loanGivenCueWords: Set<String> = setOf(
-        "lent", "lend", "lending", "loaned", "diya", "diye", "dena"
-    )
-
     val currencyAliases: Map<String, String> = mapOf(
         "usd" to "USD", "dollar" to "USD", "dollars" to "USD", "$" to "USD",
         "buck" to "USD", "bucks" to "USD",

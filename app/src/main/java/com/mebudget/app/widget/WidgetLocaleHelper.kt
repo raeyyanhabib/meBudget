@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.os.LocaleList
 import java.util.Locale
 
+/** Builds a localized Context and checks RTL direction from the user's in-app language setting. */
 object WidgetLocaleHelper {
     fun createLocalizedContext(base: Context, languageTag: String): Context {
         val locale = Locale.forLanguageTag(languageTag.ifBlank { "en-US" })

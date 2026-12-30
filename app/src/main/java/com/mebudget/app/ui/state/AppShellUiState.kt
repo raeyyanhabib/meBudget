@@ -8,6 +8,7 @@ import com.mebudget.app.ui.AppTab
 import com.mebudget.app.ui.EditableDraft
 import com.mebudget.app.ui.SnackbarNotice
 
+/** Root navigation, modal dialog, theme/settings, and snackbar state observed by [MainActivity]. */
 @Immutable
 data class AppShellUiState(
     val isReady: Boolean = false,

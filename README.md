@@ -111,5 +111,6 @@ privacy-policy/
 
 ## Documentation
 
+- See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the full file-by-file map and dependency diagram.
 - See [`docs/PRD.md`](docs/PRD.md) for the complete Product Requirements Document, schema specification, and design goals.
 - See [`docs/PLAY_STORE_SHIPPING_PLAN.md`](docs/PLAY_STORE_SHIPPING_PLAN.md) for the end-to-end Google Play Store build, signing, testing, privacy policy, and rollout plan.

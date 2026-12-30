@@ -3,6 +3,10 @@ package com.mebudget.app.domain.cycle
 import com.mebudget.app.data.local.LoanEntity
 import java.time.LocalDate
 
+/**
+ * Pure helper deciding when the dismissible reset-day reminder banner appears
+ * inside Budget -> Loans for pending loans (either on the reset day or carried over).
+ */
 object LoanReminderHelper {
     fun shouldShowResetDayReminder(
         today: LocalDate,

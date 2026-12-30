@@ -3,6 +3,7 @@ package com.mebudget.app.ui.state
 import androidx.compose.runtime.Immutable
 import com.mebudget.app.data.local.TransactionEntity
 
+/** Cycle totals and Today/Yesterday entry lists observed only by [HomeScreen]. */
 @Immutable
 data class HomeUiState(
     val defaultCurrency: String = "PKR",

@@ -6,6 +6,7 @@ import com.mebudget.app.domain.cycle.BillingCycle
 import com.mebudget.app.ui.BudgetSubTab
 import com.mebudget.app.ui.CategorySpendSummary
 
+/** Selected cycle spending, category summaries, exchange rates, loans, and reminder state for [SummaryScreen]. */
 @Immutable
 data class BudgetUiState(
     val budgetSubTab: BudgetSubTab = BudgetSubTab.EXPENSES,
@@ -22,12 +23,10 @@ data class BudgetUiState(
     val loans: List<LoanEntity> = emptyList(),
     val activeLoanCount: Int = 0,
     val settledLoanCount: Int = 0,
-    val outstandingLoansByCurrency: Map<String, Double> = emptyMap(),
     val toReceiveByCurrency: Map<String, Double> = emptyMap(),
     val toGiveBackByCurrency: Map<String, Double> = emptyMap(),
     val openToReceiveCount: Int = 0,
     val openToGiveBackCount: Int = 0,
     val showResetDayLoanReminder: Boolean = false,
-    val reminderCycleKey: String = "",
-    val cycleResetDay: Int = 1
+    val reminderCycleKey: String = ""
 )

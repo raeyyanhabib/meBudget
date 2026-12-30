@@ -2,6 +2,10 @@ package com.mebudget.app.domain.entry
 
 import com.mebudget.app.data.local.LoanDirection
 
+/**
+ * Lightweight parsed preview returned by [SaveEntryUseCase.parseForConfirmation]
+ * so the home-screen widget can render its inline tick/cross confirmation bar.
+ */
 data class ParsedConfirmation(
     val rawInput: String,
     val type: String,
