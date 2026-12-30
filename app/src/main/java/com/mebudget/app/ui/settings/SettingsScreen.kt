@@ -90,6 +90,7 @@ fun SettingsScreen(
     onRestoreDeletedTransaction: (DeletedTransactionEntity) -> Unit,
     onExportCsvClick: () -> Unit,
     onImportCsvClick: () -> Unit,
+    onOpenPrivacyAboutClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -517,6 +518,16 @@ fun SettingsScreen(
                 }
             }
         }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
+            SettingsImportantRow(
+                icon = MeBudgetIcons.Shield,
+                title = stringResource(R.string.privacy_about_row),
+                value = "",
+                onClick = onOpenPrivacyAboutClick
+            )
 
             Spacer(modifier = Modifier.weight(1f))
         }

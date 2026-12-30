@@ -67,6 +67,7 @@ import com.mebudget.app.ui.components.QuickEntryDock
 import com.mebudget.app.ui.history.AllExpensesScreen
 import com.mebudget.app.ui.home.HomeScreen
 import com.mebudget.app.ui.onboarding.OnboardingScreen
+import com.mebudget.app.ui.settings.PrivacyAboutScreen
 import com.mebudget.app.ui.settings.SettingsScreen
 import com.mebudget.app.ui.summary.SummaryScreen
 import com.mebudget.app.ui.templates.TemplatesScreen
@@ -201,6 +202,7 @@ class MainActivity : AppCompatActivity() {
                     enabled = appUnlocked && shell.isReady && shell.settings.onboardingComplete &&
                         (shell.showTemplatesScreen ||
                             shell.showAllExpensesScreen ||
+                            shell.showPrivacyScreen ||
                             shell.activeTab != AppTab.LOG)
                 ) {
                     when {
@@ -211,6 +213,10 @@ class MainActivity : AppCompatActivity() {
                         shell.showAllExpensesScreen -> {
                             AppLogger.action("system_back_close_all_expenses")
                             viewModel.closeAllExpensesScreen()
+                        }
+                        shell.showPrivacyScreen -> {
+                            AppLogger.action("system_back_close_privacy")
+                            viewModel.closePrivacyScreen()
                         }
                         shell.activeTab == AppTab.BUDGET &&
                             viewModel.budgetState.value.budgetSubTab == BudgetSubTab.LOANS -> {
@@ -241,7 +247,9 @@ class MainActivity : AppCompatActivity() {
                                     .imePadding(),
                                 containerColor = Color.Transparent,
                                 bottomBar = {
-                                    val showBottomNav = !shell.showTemplatesScreen && !shell.showAllExpensesScreen
+                                    val showBottomNav = !shell.showTemplatesScreen &&
+                                        !shell.showAllExpensesScreen &&
+                                        !shell.showPrivacyScreen
                                     val dockState by viewModel.entryDockState.collectAsStateWithLifecycle()
                                     Column(
                                         modifier = Modifier
@@ -330,6 +338,12 @@ class MainActivity : AppCompatActivity() {
                                         onDeleteTransaction = { viewModel.deleteTransaction(it) },
                                         modifier = contentModifier
                                     )
+                                } else if (shell.showPrivacyScreen) {
+                                    PrivacyAboutScreen(
+                                        onBackClick = { viewModel.closePrivacyScreen() },
+                                        onShowMessage = { viewModel.showMessage(it) },
+                                        modifier = contentModifier
+                                    )
                                 } else {
                                     Crossfade(
                                         targetState = shell.activeTab,
@@ -414,6 +428,7 @@ class MainActivity : AppCompatActivity() {
                                                         AppLogger.action("csv_import_click")
                                                         importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
                                                     },
+                                                    onOpenPrivacyAboutClick = { viewModel.openPrivacyScreen() },
                                                     modifier = contentModifier
                                                 )
                                             }

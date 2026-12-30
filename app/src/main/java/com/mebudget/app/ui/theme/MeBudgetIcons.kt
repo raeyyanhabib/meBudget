@@ -362,6 +362,27 @@ object MeBudgetIcons {
         }
     }
 
+    val Shield: ImageVector by lazy {
+        strokeIcon("Shield") {
+            sPath {
+                moveTo(12f, 3f); lineTo(19.5f, 6f); lineTo(19.5f, 11.5f)
+                curveTo(19.5f, 16f, 16.2f, 19.3f, 12f, 21f)
+                curveTo(7.8f, 19.3f, 4.5f, 16f, 4.5f, 11.5f)
+                lineTo(4.5f, 6f); close()
+                moveTo(9f, 12f); lineTo(11f, 14f); lineTo(15.2f, 9.8f)
+            }
+        }
+    }
+
+    val Mail: ImageVector by lazy {
+        strokeIcon("Mail") {
+            sPath {
+                moveTo(3.5f, 6f); lineTo(20.5f, 6f); lineTo(20.5f, 18f); lineTo(3.5f, 18f); close()
+                moveTo(3.5f, 7f); lineTo(12f, 13f); lineTo(20.5f, 7f)
+            }
+        }
+    }
+
     fun categoryIconFor(categoryName: String?): ImageVector {
         val key = categoryName.orEmpty().lowercase()
         return when {
