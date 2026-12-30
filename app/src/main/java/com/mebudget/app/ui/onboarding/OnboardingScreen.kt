@@ -101,9 +101,20 @@ fun OnboardingScreen(
                             modifier = Modifier.padding(bottom = 12.dp)
                         ) {
                             Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "100% offline. No accounts, no cloud — everything stays on this device.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
                                 text = "Step 1 of 2",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 6.dp)
                             )
                             Text(
                                 text = "Choose your base currency",
