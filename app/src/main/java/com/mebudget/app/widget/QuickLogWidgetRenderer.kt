@@ -28,7 +28,8 @@ object QuickLogWidgetRenderer {
         val accentBg: Int,
         val accentIcon: Int,
         val cancelBg: Int,
-        val cancelIcon: Int
+        val cancelIcon: Int,
+        val logoOutline: Int
     )
 
     private val APP_LIGHT = WidgetPalette(
@@ -39,7 +40,8 @@ object QuickLogWidgetRenderer {
         accentBg = 0xFF7C5A43.toInt(),
         accentIcon = 0xFFFCF9F4.toInt(),
         cancelBg = 0xFFEAE1D3.toInt(),
-        cancelIcon = 0xFF2E221B.toInt()
+        cancelIcon = 0xFF2E221B.toInt(),
+        logoOutline = 0xFF2E221B.toInt()
     )
 
     private val APP_DARK = WidgetPalette(
@@ -50,7 +52,8 @@ object QuickLogWidgetRenderer {
         accentBg = 0xFFC8A98E.toInt(),
         accentIcon = 0xFF2B1B10.toInt(),
         cancelBg = 0xFF322A24.toInt(),
-        cancelIcon = 0xFFF3EAE1.toInt()
+        cancelIcon = 0xFFF3EAE1.toInt(),
+        logoOutline = 0xFFF8F4EC.toInt()
     )
 
     private val MINIMAL_LIGHT = WidgetPalette(
@@ -61,7 +64,8 @@ object QuickLogWidgetRenderer {
         accentBg = 0xFF7C5A43.toInt(),
         accentIcon = 0xFFFFFFFF.toInt(),
         cancelBg = 0xFFEAE3DA.toInt(),
-        cancelIcon = 0xFF3B2A20.toInt()
+        cancelIcon = 0xFF3B2A20.toInt(),
+        logoOutline = 0xFF1E1A17.toInt()
     )
 
     private val MINIMAL_DARK = WidgetPalette(
@@ -72,7 +76,8 @@ object QuickLogWidgetRenderer {
         accentBg = 0xFFC8A98E.toInt(),
         accentIcon = 0xFF141210.toInt(),
         cancelBg = 0xFF292421.toInt(),
-        cancelIcon = 0xFFFFFFFF.toInt()
+        cancelIcon = 0xFFFFFFFF.toInt(),
+        logoOutline = 0xFFF8F4EC.toInt()
     )
 
     fun build(
@@ -257,16 +262,10 @@ object QuickLogWidgetRenderer {
             ColorStateList.valueOf(dark.surface)
         )
         views.setColorStateList(
-            R.id.widget_app_icon_container,
-            "setBackgroundTintList",
-            ColorStateList.valueOf(light.accentBg),
-            ColorStateList.valueOf(dark.accentBg)
-        )
-        views.setColorStateList(
             R.id.widget_app_icon,
             "setImageTintList",
-            ColorStateList.valueOf(light.accentIcon),
-            ColorStateList.valueOf(dark.accentIcon)
+            ColorStateList.valueOf(light.logoOutline),
+            ColorStateList.valueOf(dark.logoOutline)
         )
     }
 

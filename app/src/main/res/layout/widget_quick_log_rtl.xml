@@ -25,7 +25,7 @@
         android:id="@+id/widget_text_button"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="8dp"
+        android:layout_marginEnd="10dp"
         android:layout_weight="1"
         android:background="@drawable/widget_bg_field"
         android:clickable="true"
@@ -42,20 +42,15 @@
         android:textDirection="rtl"
         android:textSize="14sp" />
 
-    <FrameLayout
-        android:id="@+id/widget_app_icon_container"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
-        android:background="@drawable/widget_bg_logo">
-
-        <ImageView
-            android:id="@+id/widget_app_icon"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_gravity="center"
-            android:contentDescription="@string/app_name"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_widget_app_logo" />
-    </FrameLayout>
+    <ImageView
+        android:id="@+id/widget_app_icon"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:clickable="false"
+        android:contentDescription="@null"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_app_logo" />
 
 </LinearLayout>
