@@ -10,6 +10,7 @@ import com.mebudget.app.data.local.LoanDao
 import com.mebudget.app.data.local.MeBudgetDatabase
 import com.mebudget.app.data.local.TransactionDao
 import com.mebudget.app.data.prefs.SettingsDataStore
+import com.mebudget.app.domain.entry.SaveEntryUseCase
 
 /**
  * Manual Dependency Injection container.
@@ -52,5 +53,14 @@ class AppContainer(context: Context) {
 
     val csvImporter: CsvImporter by lazy {
         CsvImporter(categoryDao, transactionDao)
+    }
+
+    val saveEntryUseCase: SaveEntryUseCase by lazy {
+        SaveEntryUseCase(
+            settingsReader = settingsDataStore,
+            categoryDao = categoryDao,
+            transactionDao = transactionDao,
+            loanDao = loanDao
+        )
     }
 }

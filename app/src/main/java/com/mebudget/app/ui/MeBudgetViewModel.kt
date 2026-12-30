@@ -15,6 +15,7 @@ import com.mebudget.app.data.prefs.AppThemeMode
 import com.mebudget.app.data.prefs.UserSettings
 import com.mebudget.app.domain.cycle.BillingCycle
 import com.mebudget.app.domain.cycle.BillingCycleHelper
+import com.mebudget.app.domain.entry.SaveEntryResult
 import com.mebudget.app.domain.parser.CategoryKeywordIndex
 import com.mebudget.app.domain.parser.CategoryTemplateSeed
 import com.mebudget.app.domain.parser.ParsedTransaction
@@ -638,44 +639,41 @@ class MeBudgetViewModel(
     fun savePreviewEntry() {
         val raw = _entryDockState.value.entryInput.trim()
         if (raw.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val currentSettings = settingsFlow.value
-            val categories = container.categoryDao.getAll()
-            val preview = TransactionParser.parse(
-                input = raw,
-                defaultCurrency = currentSettings.defaultCurrency,
-                categories = categories,
-                autocorrectEnabled = currentSettings.autocorrectEnabled
-            )
-            val amount = preview.amount
-            if (amount == null || !amount.isFinite() || amount <= 0.0) {
-                AppLogger.warn("savePreviewEntry rejected: invalid amount")
-                withContext(Dispatchers.Main) {
+        viewModelScope.launch {
+            when (val result = container.saveEntryUseCase.execute(raw)) {
+                is SaveEntryResult.Saved.Transaction -> {
+                    val tx = result.entity
+                    AppLogger.action("transaction_saved", "id=${tx.id} type=${tx.type} currency=${tx.currencyCode}")
+                    pendingUndo = UndoAction.DeleteInsertedTransaction(tx)
+                    _entryDockState.value = _entryDockState.value.copy(entryInput = "")
+                    navState.value = navState.value.copy(
+                        snackbarNotice = SnackbarNotice(
+                            message = "Saved ${Formatters.formatMoney(tx.amount, tx.currencyCode)}",
+                            undoLabel = "Undo"
+                        )
+                    )
+                }
+                is SaveEntryResult.Saved.Loan -> {
+                    val loan = result.entity
+                    AppLogger.action("loan_saved", "id=${loan.id} currency=${loan.currencyCode}")
+                    pendingUndo = UndoAction.DeleteInsertedLoan(loan)
+                    _entryDockState.value = _entryDockState.value.copy(entryInput = "")
+                    navState.value = navState.value.copy(
+                        snackbarNotice = SnackbarNotice(
+                            message = "Loan logged for ${loan.personName}",
+                            undoLabel = "Undo"
+                        )
+                    )
+                }
+                SaveEntryResult.NoAmount -> {
+                    AppLogger.warn("savePreviewEntry rejected: invalid amount")
                     showMessage("Enter a valid amount to save.")
                 }
-                return@launch
+                is SaveEntryResult.Failed -> {
+                    AppLogger.error("savePreviewEntry failed", result.cause)
+                    showMessage("Could not save entry.")
+                }
             }
-            AppLogger.action("preview_save_click", "type=${preview.type} currency=${preview.currencyCode}")
-
-            if (preview.type == "LOAN") {
-                val person = preview.personName?.takeIf { it.isNotBlank() } ?: "Unspecified"
-                commitNewLoan(
-                    personName = person,
-                    amount = amount,
-                    currencyCode = preview.currencyCode,
-                    note = raw
-                )
-                return@launch
-            }
-
-            commitTransaction(
-                type = preview.type,
-                amount = amount,
-                currencyCode = preview.currencyCode,
-                categoryId = preview.categoryId,
-                rawText = if (currentSettings.autocorrectEnabled) preview.displayText else raw,
-                note = preview.displayText
-            )
         }
     }
 

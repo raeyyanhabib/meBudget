@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
@@ -30,7 +31,9 @@ data class UserSettings(
     val midMonthPromptHandled: Boolean = false
 )
 
-class SettingsDataStore(private val context: Context) {
+class SettingsDataStore(private val context: Context) : UserSettingsReader {
+
+    override suspend fun readSettings(): UserSettings = settingsFlow.first()
 
     private object Keys {
         val DEFAULT_CURRENCY = stringPreferencesKey("default_currency")
