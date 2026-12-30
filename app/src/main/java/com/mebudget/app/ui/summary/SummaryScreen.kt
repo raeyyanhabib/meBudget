@@ -1,12 +1,26 @@
 package com.mebudget.app.ui.summary
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,8 +28,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -29,14 +45,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.mebudget.app.R
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.LoanEntity
@@ -71,52 +97,90 @@ fun SummaryScreen(
     val isLoansTab = uiState.budgetSubTab == BudgetSubTab.LOANS
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
+        // Unified centered top header matching Log & Settings pixel-for-pixel
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 text = stringResource(R.string.monthly_summary),
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
             )
         }
 
-        // Discreet sub-option switcher tucked inside Budget tab (Expenses | Loans)
-        Row(
+        // Full-width 50/50 Expenses | Loans tab bar with swift sliding indicator
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            SubTabLabel(
-                label = stringResource(R.string.tab_expenses),
-                selected = !isLoansTab,
-                onClick = { onSelectBudgetSubTab(BudgetSubTab.EXPENSES) }
+            val halfWidth = maxWidth / 2
+            val indicatorOffset by animateDpAsState(
+                targetValue = if (isLoansTab) halfWidth else 0.dp,
+                animationSpec = spring(
+                    dampingRatio = 0.82f,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "budget_tab_indicator"
             )
-            SubTabLabel(
-                label = if (uiState.activeLoanCount > 0) {
-                    "${stringResource(R.string.tab_loans)} (${uiState.activeLoanCount})"
-                } else {
-                    stringResource(R.string.tab_loans)
-                },
-                selected = isLoansTab,
-                onClick = { onSelectBudgetSubTab(BudgetSubTab.LOANS) }
-            )
-        }
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant
-        )
 
-        Crossfade(
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    SubTabButton(
+                        label = stringResource(R.string.tab_expenses),
+                        selected = !isLoansTab,
+                        onClick = { onSelectBudgetSubTab(BudgetSubTab.EXPENSES) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SubTabButton(
+                        label = if (uiState.activeLoanCount > 0) {
+                            "${stringResource(R.string.tab_loans)} (${uiState.activeLoanCount})"
+                        } else {
+                            stringResource(R.string.tab_loans)
+                        },
+                        selected = isLoansTab,
+                        onClick = { onSelectBudgetSubTab(BudgetSubTab.LOANS) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .align(Alignment.BottomStart)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
+                            .width(halfWidth)
+                            .height(2.5.dp)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                }
+            }
+        }
+
+        AnimatedContent(
             targetState = isLoansTab,
-            animationSpec = tween(180),
+            transitionSpec = {
+                if (targetState) {
+                    (slideInHorizontally(tween(220)) { it / 3 } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(180)) { -it / 3 } + fadeOut(tween(140)))
+                } else {
+                    (slideInHorizontally(tween(220)) { -it / 3 } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(180)) { it / 3 } + fadeOut(tween(140)))
+                }
+            },
             label = "budget_subtab",
             modifier = Modifier.weight(1f)
         ) { showLoans ->
@@ -144,31 +208,26 @@ fun SummaryScreen(
 }
 
 @Composable
-private fun SubTabLabel(
+private fun SubTabButton(
     label: String,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = Modifier
+    Box(
+        modifier = modifier
             .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
-            .padding(top = 8.dp),
-        horizontalAlignment = Alignment.Start
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
             color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 6.dp)
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(width = 36.dp, height = 2.dp)
-                    .background(MaterialTheme.colorScheme.primary)
-            )
-        }
     }
 }
 
@@ -184,6 +243,7 @@ private fun ExpensesSubView(
 ) {
     val hasAllowance = uiState.selectedCycleAllowances > 0.0
     val isOverAllowance = hasAllowance && uiState.selectedCycleNetRemaining < 0.0
+    var categoriesExpanded by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -436,6 +496,15 @@ private fun ExpensesSubView(
                 )
             }
 
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (categoriesExpanded) 180f else 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.75f,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "categories_chevron"
+            )
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -445,11 +514,28 @@ private fun ExpensesSubView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(R.string.categories),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { categoriesExpanded = !categoriesExpanded }
+                            .padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.categories),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Icon(
+                            imageVector = MeBudgetIcons.ChevronDown,
+                            contentDescription = if (categoriesExpanded) "Collapse categories" else "Expand categories",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer { rotationZ = chevronRotation }
+                        )
+                    }
                     TextButton(
                         onClick = onManageTemplatesClick,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
@@ -462,30 +548,55 @@ private fun ExpensesSubView(
                     }
                 }
 
-                cardItems.chunked(2).forEach { rowItems ->
-                    if (rowItems.size == 2) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            rowItems.forEach { item ->
-                                CategoryBudgetCard(
-                                    item = item,
-                                    defaultCurrency = defaultCurrency,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(104.dp)
-                                )
+                AnimatedVisibility(
+                    visible = categoriesExpanded,
+                    enter = expandVertically(tween(220)) + fadeIn(tween(140)),
+                    exit = shrinkVertically(tween(180)) + fadeOut(tween(120))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        cardItems.chunked(2).forEachIndexed { rowIndex, rowItems ->
+                            if (rowItems.size == 2) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    rowItems.forEachIndexed { colIndex, item ->
+                                        val cardIndex = rowIndex * 2 + colIndex
+                                        CascadingDropCard(
+                                            index = cardIndex,
+                                            visible = categoriesExpanded,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            CategoryBudgetCard(
+                                                item = item,
+                                                defaultCurrency = defaultCurrency,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(104.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                val cardIndex = rowIndex * 2
+                                CascadingDropCard(
+                                    index = cardIndex,
+                                    visible = categoriesExpanded,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    CategoryBudgetCard(
+                                        item = rowItems.first(),
+                                        defaultCurrency = defaultCurrency,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(104.dp)
+                                    )
+                                }
                             }
                         }
-                    } else {
-                        CategoryBudgetCard(
-                            item = rowItems.first(),
-                            defaultCurrency = defaultCurrency,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(104.dp)
-                        )
                     }
                 }
             }
@@ -713,6 +824,62 @@ private fun LoanChecklistRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun CascadingDropCard(
+    index: Int,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val dropOffsetPx = with(LocalDensity.current) { (-28).dp.toPx() }
+    val translationY = remember { Animatable(dropOffsetPx) }
+    val alpha = remember { Animatable(0f) }
+    val scaleY = remember { Animatable(0.92f) }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            translationY.snapTo(dropOffsetPx)
+            alpha.snapTo(0f)
+            scaleY.snapTo(0.92f)
+            delay(index * 45L)
+            launch {
+                translationY.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.56f,
+                        stiffness = 420f
+                    )
+                )
+            }
+            launch {
+                scaleY.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.65f,
+                        stiffness = 450f
+                    )
+                )
+            }
+            launch {
+                alpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(160)
+                )
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier.graphicsLayer {
+            this.translationY = translationY.value
+            this.alpha = alpha.value
+            this.scaleY = scaleY.value
+        }
+    ) {
+        content()
     }
 }
 

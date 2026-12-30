@@ -96,21 +96,30 @@ fun SettingsScreen(
     val innerDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp)
+        modifier = modifier.fillMaxSize()
     ) {
-        Spacer(modifier = Modifier.weight(0.55f))
-
-        Text(
-            text = stringResource(R.string.nav_settings),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
+        // Unified centered top header matching Log & Budget pixel-for-pixel
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp)
-        )
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.nav_settings),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(modifier = Modifier.weight(0.45f))
 
         // 1. Important: Budget & Cycle
         Text(
@@ -462,7 +471,8 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(0.9f))
+            Spacer(modifier = Modifier.weight(1f))
+        }
     }
 
     if (showRecentlyDeleted) {
