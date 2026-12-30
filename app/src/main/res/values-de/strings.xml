@@ -46,4 +46,27 @@
     <string name="onboarding_title">Budget einrichten</string>
     <string name="onboarding_subtitle">Wählen Sie Währung und Kategorien. Jede enthält Schlüsselwörter zur automatischen Sortierung.</string>
     <string name="action_start_logging">Loslegen</string>
+    <string name="widget_quick_log_label">Schnelleintrag</string>
+    <string name="widget_quick_log_description">Ausgaben per Text oder Sprache ohne Entsperren hinzufügen. Zeigt keine gespeicherten Daten.</string>
+    <string name="widget_add_expense">Ausgabe hinzufügen</string>
+    <string name="widget_add_expense_cd">Ausgabe eintippen</string>
+    <string name="widget_voice_cd">Ausgabe einsprechen</string>
+    <string name="quick_log_saved">Gespeichert</string>
+    <string name="quick_log_no_amount">Kein Betrag gefunden</string>
+    <string name="quick_log_save_failed">Konnte nicht speichern. Bitte erneut versuchen.</string>
+    <string name="quick_log_listening">Höre zu…</string>
+    <string name="quick_log_voice_hint">OK tippen oder 3s pausieren zum Speichern</string>
+    <string name="quick_log_mic_denied">Mikrofonberechtigung für Spracheingabe erforderlich. Unten tippen oder in den Einstellungen aktivieren.</string>
+    <string name="quick_log_open_settings">App-Einstellungen</string>
+    <string name="quick_log_voice_unavailable">Offline-Sprache nicht verfügbar. Sprachpaket installieren oder unten tippen.</string>
+    <string name="quick_log_voice_settings">Spracheinstellungen</string>
+    <string name="quick_log_no_speech">Keine Sprache erkannt. Unten tippen.</string>
+    <string name="privacy_about_row">Datenschutz, Code &amp; Feedback</string>
+    <string name="privacy_about_title">Datenschutz &amp; Info</string>
+    <string name="privacy_github_title">Quellcode auf GitHub</string>
+    <string name="privacy_github_subtitle">Prüfen Sie selbst, dass keine Daten gesendet werden</string>
+    <string name="privacy_web_title">Datenschutzerklärung (Web)</string>
+    <string name="privacy_web_subtitle">Online-Datenschutzerklärung öffnen</string>
+    <string name="privacy_suggestions_title">Vorschläge &amp; Feedback</string>
+    <string name="privacy_suggestions_subtitle">E-Mail an raeyyanhabib12@gmail.com senden</string>
 </resources>

@@ -221,6 +221,10 @@ class OnDeviceVoiceManager(
         }
     }
 
+    fun cancel() {
+        releaseRecognizerDeferred()
+    }
+
     fun destroy() {
         releaseRecognizerDeferred()
     }

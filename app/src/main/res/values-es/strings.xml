@@ -46,4 +46,27 @@
     <string name="onboarding_title">Configura tu presupuesto</string>
     <string name="onboarding_subtitle">Elige tu moneda y categorías. Cada una incluye palabras clave para clasificarse automáticamente.</string>
     <string name="action_start_logging">Empezar</string>
+    <string name="widget_quick_log_label">Registro rápido</string>
+    <string name="widget_quick_log_description">Añade un gasto por texto o voz sin desbloquear la app. No muestra datos guardados.</string>
+    <string name="widget_add_expense">Añadir gasto</string>
+    <string name="widget_add_expense_cd">Añadir gasto escribiendo</string>
+    <string name="widget_voice_cd">Añadir gasto por voz</string>
+    <string name="quick_log_saved">Guardado</string>
+    <string name="quick_log_no_amount">No se encontró un monto</string>
+    <string name="quick_log_save_failed">No se pudo guardar. Inténtalo de nuevo.</string>
+    <string name="quick_log_listening">Escuchando…</string>
+    <string name="quick_log_voice_hint">Pulsa OK o pausa 3s para guardar</string>
+    <string name="quick_log_mic_denied">Se requiere permiso de micrófono para voz. Escribe abajo o actívalo en ajustes.</string>
+    <string name="quick_log_open_settings">Ajustes de la app</string>
+    <string name="quick_log_voice_unavailable">Voz sin conexión no disponible. Instala un paquete o escribe abajo.</string>
+    <string name="quick_log_voice_settings">Ajustes de voz</string>
+    <string name="quick_log_no_speech">No se detectó voz. Escribe abajo.</string>
+    <string name="privacy_about_row">Privacidad, código y sugerencias</string>
+    <string name="privacy_about_title">Privacidad e información</string>
+    <string name="privacy_github_title">Código fuente en GitHub</string>
+    <string name="privacy_github_subtitle">Revisa el código para confirmar cero recopilación</string>
+    <string name="privacy_web_title">Política de privacidad (web)</string>
+    <string name="privacy_web_subtitle">Abrir la política de privacidad en línea</string>
+    <string name="privacy_suggestions_title">Sugerencias y comentarios</string>
+    <string name="privacy_suggestions_subtitle">Envía ideas a raeyyanhabib12@gmail.com</string>
 </resources>

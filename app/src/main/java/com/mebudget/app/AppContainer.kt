@@ -17,7 +17,7 @@ import com.mebudget.app.domain.entry.SaveEntryUseCase
  * Uses lazy initialization to keep cold startup fast (~600 ms) and avoid Hilt/Dagger overhead.
  */
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     val database: MeBudgetDatabase by lazy {
         MeBudgetDatabase.create(appContext)

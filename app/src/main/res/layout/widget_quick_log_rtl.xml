@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_surface"
+    android:gravity="center_vertical"
+    android:layoutDirection="rtl"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="12dp">
+
+    <ImageButton
+        android:id="@+id/widget_mic_button"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/widget_bg_mic"
+        android:contentDescription="@string/widget_voice_cd"
+        android:padding="14dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_mic" />
+
+    <TextView
+        android:id="@+id/widget_text_button"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="@drawable/widget_bg_field"
+        android:clickable="true"
+        android:contentDescription="@string/widget_add_expense_cd"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:fontFamily="@font/pt_sans_regular"
+        android:gravity="center_vertical|end"
+        android:maxLines="1"
+        android:minHeight="48dp"
+        android:paddingHorizontal="16dp"
+        android:text="@string/widget_add_expense"
+        android:textColor="#756256"
+        android:textDirection="rtl"
+        android:textSize="15sp" />
+
+</LinearLayout>

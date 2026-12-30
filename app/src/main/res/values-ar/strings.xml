@@ -46,4 +46,27 @@
     <string name="onboarding_title">إعداد ميزانيتك</string>
     <string name="onboarding_subtitle">اختر عملتك والفئات التي تستخدمها. تتضمن كل فئة كلمات مفتاحية للتصنيف التلقائي.</string>
     <string name="action_start_logging">ابدأ التسجيل</string>
+    <string name="widget_quick_log_label">تسجيل سريع</string>
+    <string name="widget_quick_log_description">أضف مصروفاً بالكتابة أو الصوت دون فتح القفل. لا يعرض أي بيانات محفوظة.</string>
+    <string name="widget_add_expense">إضافة مصروف</string>
+    <string name="widget_add_expense_cd">إضافة مصروف بالكتابة</string>
+    <string name="widget_voice_cd">إضافة مصروف بالصوت</string>
+    <string name="quick_log_saved">تم الحفظ</string>
+    <string name="quick_log_no_amount">لم يتم العثور على مبلغ</string>
+    <string name="quick_log_save_failed">تعذر الحفظ. يرجى المحاولة مرة أخرى.</string>
+    <string name="quick_log_listening">جارٍ الاستماع…</string>
+    <string name="quick_log_voice_hint">اضغط موافق أو توقف 3 ثوانٍ للحفظ</string>
+    <string name="quick_log_mic_denied">إذن الميكروفون مطلوب للإدخال الصوتي. اكتب أدناه أو فعّله من الإعدادات.</string>
+    <string name="quick_log_open_settings">إعدادات التطبيق</string>
+    <string name="quick_log_voice_unavailable">التعرف الصوتي دون إنترنت غير متاح. ثبّت حزمة اللغة أو اكتب أدناه.</string>
+    <string name="quick_log_voice_settings">إعدادات الصوت</string>
+    <string name="quick_log_no_speech">لم يتم اكتشاف صوت. اكتب أدناه.</string>
+    <string name="privacy_about_row">الخصوصية والمصدر والمقترحات</string>
+    <string name="privacy_about_title">الخصوصية وحول التطبيق</string>
+    <string name="privacy_github_title">الشيفرة المصدرية على GitHub</string>
+    <string name="privacy_github_subtitle">تحقق من أن التطبيق لا يجمع أو يرسل أي بيانات</string>
+    <string name="privacy_web_title">سياسة الخصوصية (الويب)</string>
+    <string name="privacy_web_subtitle">افتح صفحة سياسة الخصوصية عبر الإنترنت</string>
+    <string name="privacy_suggestions_title">الاقتراحات والملاحظات</string>
+    <string name="privacy_suggestions_subtitle">أرسل أفكارك إلى raeyyanhabib12@gmail.com</string>
 </resources>

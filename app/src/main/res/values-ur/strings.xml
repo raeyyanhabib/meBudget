@@ -46,4 +46,27 @@
     <string name="onboarding_title">اپنا بجٹ ترتیب دیں</string>
     <string name="onboarding_subtitle">اپنی کرنسی اور زمرے منتخب کریں۔ ہر زمرے میں خودکار درجہ بندی کے الفاظ شامل ہیں۔</string>
     <string name="action_start_logging">شروع کریں</string>
+    <string name="widget_quick_log_label">فوری اندراج</string>
+    <string name="widget_quick_log_description">ایپ کھولے بغیر لکھ کر یا بول کر خرچ درج کریں۔ کوئی محفوظ ڈیٹا نظر نہیں آتا۔</string>
+    <string name="widget_add_expense">خرچ شامل کریں</string>
+    <string name="widget_add_expense_cd">لکھ کر خرچ شامل کریں</string>
+    <string name="widget_voice_cd">بول کر خرچ شامل کریں</string>
+    <string name="quick_log_saved">محفوظ ہو گیا</string>
+    <string name="quick_log_no_amount">کوئی رقم نہیں ملی</string>
+    <string name="quick_log_save_failed">محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔</string>
+    <string name="quick_log_listening">سن رہا ہے…</string>
+    <string name="quick_log_voice_hint">محفوظ کرنے کے لیے ٹھیک ہے دبائیں یا 3 سیکنڈ رکیں</string>
+    <string name="quick_log_mic_denied">آواز کے لیے مائیک کی اجازت درکار ہے۔ نیچے لکھیں یا ترتیبات میں اجازت دیں۔</string>
+    <string name="quick_log_open_settings">ایپ کی ترتیبات</string>
+    <string name="quick_log_voice_unavailable">آف لائن آواز دستیاب نہیں۔ زبان کا پیک انسٹال کریں یا نیچے لکھیں۔</string>
+    <string name="quick_log_voice_settings">آواز کی ترتیبات</string>
+    <string name="quick_log_no_speech">آواز سنائی نہیں دی۔ نیچے لکھ کر درج کریں۔</string>
+    <string name="privacy_about_row">رازداری، کوڈ اور تجاویز</string>
+    <string name="privacy_about_title">رازداری اور تعارف</string>
+    <string name="privacy_github_title">GitHub پر سورس کوڈ</string>
+    <string name="privacy_github_subtitle">تصدیق کریں کہ ایپ کوئی ڈیٹا محفوظ یا ارسال نہیں کرتی</string>
+    <string name="privacy_web_title">رازداری کی پالیسی (ویب)</string>
+    <string name="privacy_web_subtitle">آن لائن رازداری کی پالیسی کھولیں</string>
+    <string name="privacy_suggestions_title">تجاویز اور رائے</string>
+    <string name="privacy_suggestions_subtitle">raeyyanhabib12@gmail.com پر ای میل کریں</string>
 </resources>

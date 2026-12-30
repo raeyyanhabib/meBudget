@@ -46,4 +46,27 @@
     <string name="onboarding_title">Configurez votre budget</string>
     <string name="onboarding_subtitle">Choisissez votre devise et vos catégories. Chacune inclut des mots-clés pour le tri automatique.</string>
     <string name="action_start_logging">Commencer</string>
+    <string name="widget_quick_log_label">Saisie rapide</string>
+    <string name="widget_quick_log_description">Ajoutez une dépense par texte ou voix sans déverrouiller l\'app. Aucune donnée affichée.</string>
+    <string name="widget_add_expense">Ajouter une dépense</string>
+    <string name="widget_add_expense_cd">Ajouter une dépense par texte</string>
+    <string name="widget_voice_cd">Ajouter une dépense par voix</string>
+    <string name="quick_log_saved">Enregistré</string>
+    <string name="quick_log_no_amount">Aucun montant trouvé</string>
+    <string name="quick_log_save_failed">Impossible d\'enregistrer. Réessayez.</string>
+    <string name="quick_log_listening">Écoute…</string>
+    <string name="quick_log_voice_hint">Appuyez sur OK ou faites une pause de 3s</string>
+    <string name="quick_log_mic_denied">Autorisation micro requise pour la saisie vocale. Écrivez ci-dessous ou activez-la dans les paramètres.</string>
+    <string name="quick_log_open_settings">Paramètres de l\'app</string>
+    <string name="quick_log_voice_unavailable">Voix hors ligne indisponible. Installez un pack hors ligne ou écrivez ci-dessous.</string>
+    <string name="quick_log_voice_settings">Paramètres vocaux</string>
+    <string name="quick_log_no_speech">Aucune parole détectée. Écrivez ci-dessous.</string>
+    <string name="privacy_about_row">Confidentialité, code et avis</string>
+    <string name="privacy_about_title">Confidentialité et à propos</string>
+    <string name="privacy_github_title">Code source sur GitHub</string>
+    <string name="privacy_github_subtitle">Vérifiez que l\'app ne collecte aucune donnée</string>
+    <string name="privacy_web_title">Politique de confidentialité (web)</string>
+    <string name="privacy_web_subtitle">Ouvrir la politique de confidentialité en ligne</string>
+    <string name="privacy_suggestions_title">Suggestions et retours</string>
+    <string name="privacy_suggestions_subtitle">Envoyer un e-mail à raeyyanhabib12@gmail.com</string>
 </resources>

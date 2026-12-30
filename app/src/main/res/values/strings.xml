@@ -46,4 +46,27 @@
     <string name="onboarding_title">Set up your budget</string>
     <string name="onboarding_subtitle">Pick your currency and the categories you use. Each includes built-in trigger words for auto-sorting.</string>
     <string name="action_start_logging">Start logging</string>
+    <string name="widget_quick_log_label">Quick Log</string>
+    <string name="widget_quick_log_description">Add an expense by typing or voice without unlocking the app. Shows no saved data.</string>
+    <string name="widget_add_expense">Add expense</string>
+    <string name="widget_add_expense_cd">Add expense by typing</string>
+    <string name="widget_voice_cd">Add expense by voice</string>
+    <string name="quick_log_saved">Saved</string>
+    <string name="quick_log_no_amount">No amount found</string>
+    <string name="quick_log_save_failed">Could not save entry. Please try again.</string>
+    <string name="quick_log_listening">Listening…</string>
+    <string name="quick_log_voice_hint">Tap OK or pause 3s to save</string>
+    <string name="quick_log_mic_denied">Microphone permission is required for voice entry. You can type below or enable it in settings.</string>
+    <string name="quick_log_open_settings">App settings</string>
+    <string name="quick_log_voice_unavailable">Offline voice is unavailable. Install an offline language pack in Voice settings or type below.</string>
+    <string name="quick_log_voice_settings">Voice settings</string>
+    <string name="quick_log_no_speech">No speech detected. Type below to add an entry.</string>
+    <string name="privacy_about_row">Privacy, source &amp; feedback</string>
+    <string name="privacy_about_title">Privacy &amp; About</string>
+    <string name="privacy_github_title">Source code on GitHub</string>
+    <string name="privacy_github_subtitle">Inspect the code to verify zero data collection</string>
+    <string name="privacy_web_title">Privacy policy (web)</string>
+    <string name="privacy_web_subtitle">Open the live online privacy policy page</string>
+    <string name="privacy_suggestions_title">Suggestions &amp; feedback</string>
+    <string name="privacy_suggestions_subtitle">Email ideas or improvements to raeyyanhabib12@gmail.com</string>
 </resources>

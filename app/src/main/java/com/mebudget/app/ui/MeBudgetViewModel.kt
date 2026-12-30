@@ -29,6 +29,7 @@ import com.mebudget.app.ui.state.EntryDockUiState
 import com.mebudget.app.ui.state.HomeUiState
 import com.mebudget.app.ui.state.SettingsUiState
 import com.mebudget.app.util.AppLogger
+import com.mebudget.app.widget.QuickLogWidgetUpdater
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -492,6 +493,7 @@ class MeBudgetViewModel(
                 container.categoryDao.insertAll(entities)
             }
             container.settingsDataStore.setOnboardingComplete(true)
+            QuickLogWidgetUpdater.updateAll(container.appContext)
             AppLogger.action(
                 "onboarding_complete",
                 "currency=$defaultCurrency categories=${entities.size}"
@@ -1079,6 +1081,7 @@ class MeBudgetViewModel(
     fun updateUiLanguage(tag: String) {
         viewModelScope.launch {
             container.settingsDataStore.setUiLanguageTag(tag)
+            QuickLogWidgetUpdater.updateAll(container.appContext)
             AppLogger.action("setting_ui_language", "tag=$tag")
         }
     }
@@ -1094,6 +1097,7 @@ class MeBudgetViewModel(
     fun updateThemeMode(mode: AppThemeMode) {
         viewModelScope.launch {
             container.settingsDataStore.setThemeMode(mode)
+            QuickLogWidgetUpdater.updateAll(container.appContext)
             AppLogger.action("setting_theme_mode", "mode=${mode.name}")
         }
     }

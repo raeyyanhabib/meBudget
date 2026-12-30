@@ -35,6 +35,29 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Write-only translucent quick log sheet launched from home-screen widget. -->
+        <activity
+            android:name=".widget.QuickLogActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.MeBudget.QuickLog"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+
+        <!-- Static 4x2 Quick Log home-screen widget (never displays financial data). -->
+        <receiver
+            android:name=".widget.QuickLogWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_quick_log_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_log_widget_info" />
+        </receiver>
     </application>
 
 </manifest>
