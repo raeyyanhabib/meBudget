@@ -468,7 +468,7 @@
         <div class="meta-strip">
           <span><strong>App:</strong> meBudget (<code>com.mebudget.app</code>)</span>
           <span><strong>Developer:</strong> Raeyyan</span>
-          <span><strong>Last updated:</strong> December 26, 2026</span>
+          <span><strong>Last updated:</strong> December 30, 2026</span>
         </div>
       </section>
 
@@ -500,9 +500,9 @@
             third-party tracking libraries.
           </p>
           <p>
-            All expenses, allowances, category templates, keywords, monthly caps, user-entered currency
-            exchange rates, and preferences are stored exclusively on your device using Android's local
-            SQLite database (Room) and Jetpack DataStore.
+            All expenses, allowances, friend loans, category templates, keywords, monthly caps, user-entered currency
+            exchange rates, up to 10 recently deleted entries for local Undo recovery, and preferences are stored
+            exclusively on your device using Android's local SQLite database (Room) and Jetpack DataStore.
           </p>
           <div class="callout">
             The <code>android.permission.INTERNET</code> permission is strictly omitted from meBudget's
@@ -584,10 +584,11 @@
               under the receiving service's privacy policy.
             </li>
             <li>
-              <strong>Android Auto Backup:</strong> Because <code>android:allowBackup="true"</code> is
-              enabled in the app manifest, Android itself may include local app data in your personal
-              device backup according to your phone's system settings. You can turn this off anytime in
-              Android <strong>Settings &rarr; System &rarr; Backup</strong>. The developer has no access
+              <strong>Android Auto Backup:</strong> Using Android's <code>dataExtractionRules</code>
+              configuration in the app manifest, Android itself may include local Room database and DataStore
+              files in your personal device backup or device-to-device transfer according to your phone's
+              system settings. You can turn this off anytime in Android
+              <strong>Settings &rarr; System &rarr; Backup</strong>. The developer has no access
               to your system backups.
             </li>
           </ul>
@@ -605,8 +606,8 @@
           <h2>6. Data Retention &amp; Deletion</h2>
           <p>You control all data stored by meBudget directly on your device:</p>
           <ul>
-            <li><strong>Delete a single entry:</strong> Tap the delete icon on any entry on the <strong>Log</strong> screen.</li>
-            <li><strong>Delete a category budget:</strong> Remove it inside <strong>Settings &rarr; Category budgets</strong>.</li>
+            <li><strong>Delete a single entry:</strong> Swipe left on any entry on <strong>Log</strong> or <strong>All expenses</strong>, or tap an entry and choose <strong>Delete entry</strong>. (Up to 10 recently deleted entries are kept locally in <strong>Settings &rarr; Recently deleted</strong> for Undo recovery; older items are purged automatically.)</li>
+            <li><strong>Delete a category budget or loan:</strong> Open it inside <strong>Budget</strong> / <strong>Category budgets</strong> (or <strong>Budget &rarr; Loans</strong>) and choose <strong>Delete</strong>.</li>
             <li><strong>Erase all app data:</strong> Open Android <strong>Settings &rarr; Apps &rarr; meBudget &rarr; Storage &amp; cache &rarr; Clear storage</strong>, or uninstall the app.</li>
             <li><strong>Delete exported backups:</strong> Remove any exported <code>.csv</code> files via your device's Files app.</li>
           </ul>

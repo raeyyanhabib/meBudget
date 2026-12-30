@@ -1,7 +1,7 @@
 # Privacy Policy — meBudget
 
 **Effective Date:** December 26, 2026  
-**Last Updated:** December 26, 2026  
+**Last Updated:** December 30, 2026  
 **Application:** meBudget (`com.mebudget.app`)  
 **Developer:** Raeyyan  
 **Contact Email:** [raeyyanhabib12@gmail.com](mailto:raeyyanhabib12@gmail.com)  
@@ -23,7 +23,7 @@ The app is built to operate **100% offline**. The `android.permission.INTERNET` 
 
 meBudget has no user accounts, no sign-in flows, no cloud synchronization, no analytics SDKs, no crash-reporting SDKs, no advertising networks, and no third-party tracking libraries.
 
-All information you enter into meBudget — including expenses, allowances, category templates, keywords, monthly caps, user-entered currency exchange rates, and app preferences — is stored **exclusively on your device** using Android's local SQLite database (Room) and Jetpack DataStore.
+All information you enter into meBudget — including expenses, allowances, friend loans, category templates, keywords, monthly caps, user-entered currency exchange rates, up to 10 recently deleted entries for local Undo recovery, and app preferences — is stored **exclusively on your device** using Android's local SQLite database (Room) and Jetpack DataStore.
 
 ---
 
@@ -52,7 +52,7 @@ If you choose to use voice logging:
 ## 4. Local Backups & Android System Backup
 
 - **Manual CSV Export/Import:** Exported `.csv` files are saved solely to the location you choose on your device. If you later send that file to another device or cloud service (for example, via Quick Share, Bluetooth, or email), that transfer is initiated by you and governed by the receiving service's privacy policy.
-- **Android Auto Backup:** Because `android:allowBackup="true"` is enabled in the manifest, Android itself may include local app data in your personal Google account device backup depending on your phone's system settings. You can disable this anytime in your device's **Settings → System → Backup**. The developer has zero access to your Android device backups.
+- **Android Auto Backup:** Using Android's `dataExtractionRules` configuration in the manifest, Android itself may include local Room database and DataStore files in your personal Google account device backup or device-to-device transfer depending on your phone's system settings. You can disable this anytime in your device's **Settings → System → Backup**. The developer has zero access to your Android device backups.
 
 ---
 
@@ -71,8 +71,8 @@ Your financial entries and settings are never sold, rented, or shared with third
 ## 6. Data Retention & Deletion
 
 Because all data is stored locally on your device, you have complete control over retention and deletion:
-- **Single entry:** Tap the delete icon on any entry on the **Log** screen.
-- **Category templates:** Delete any category inside **Settings → Category budgets**.
+- **Single entry:** Swipe left on any entry on **Log** or **All expenses**, or tap an entry and choose **Delete entry**. (Deleted entries are kept locally in **Settings → Recently deleted** up to the last 10 items so you can undo mistakes, and older items are automatically purged.)
+- **Category templates or loans:** Tap any category in **Budget** / **Category budgets** (or any loan in **Budget → Loans**) and choose **Delete**.
 - **All app data:** Clear storage via Android **Settings → Apps → meBudget → Storage & cache → Clear storage**, or uninstall the app.
 - **Exported CSV files:** Delete any `.csv` files you manually exported using your device's Files app.
 

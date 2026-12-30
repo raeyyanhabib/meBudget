@@ -26,24 +26,26 @@ This roadmap takes **meBudget** from its current source code to a live, verified
 
 Run this checklist on at least one physical Android 12+ phone (**with Airplane Mode ON**):
 
-- [ ] **Cold start speed:** Opens directly to the **Log** screen quickly (< ~600 ms on modern devices).
-- [ ] **Header check:** No "Offline" badge appears anywhere; **`meBudget`** is centered on the Log screen with clean minimal layout.
-- [ ] **Text quick entry:** Type `450 lunch uni` → Preview card appears → Edit works → Save commits to Today's list and updates cycle balance.
-- [ ] **Preview visibility:** Preview card is hidden when the input box is empty.
+- [ ] **First-launch onboarding:** Step 1 shows the one-line offline privacy promise and requires selecting a base currency; Step 2 selects starter category templates.
+- [ ] **Cold start speed & headers:** Opens directly to **Log** (< ~600 ms); no "Offline" badge appears anywhere; **meBudget**, **Monthly summary**, and **Settings** are identically centered at the top.
+- [ ] **Global Quick Entry dock:** Typing bar + mic appear across all tabs; tapping them from **Budget** or **Settings** jumps straight to **Log**.
+- [ ] **Text quick entry & slide-up Undo:** Type `450 lunch uni` → Preview card appears only after a digit is entered → Save commits to Today's list and slides the inverted-contrast **Undo** bar underneath without blocking the input bar.
+- [ ] **Swipe-to-delete & last-10 recovery:** Swipe left on any expense to reveal the red bin and delete → Undo snackbar restores it; **Settings → Recently deleted** restores any of the last 10 deleted entries.
+- [ ] **Expandable Yesterday & All expenses:** Down-arrow under Today expands Yesterday inline; **See all expenses** opens the searchable, date-grouped archive for editing/deleting any past entry.
 - [ ] **Voice quick entry (Airplane Mode):**
   - Tap Mic → `RECORD_AUDIO` permission prompt works.
-  - Speak → live waveform & partial text appear.
-  - Confirm manually via checkmark **and** verify 3-second silence auto-finalize.
-  - Test when an offline language pack is **not** installed → verify the Settings prompt opens Android Voice Input settings cleanly.
-- [ ] **Fuzzy matching & Autocorrect:** Test `univrsity`, `fotbal`, `petrl` with Autocorrect **ON** and **OFF**.
+  - Speak → live waveform & partial text appear; confirm manually or wait for 3s silence auto-finalize; verify silent tap (saying nothing) exits cleanly without crashing.
+  - Test when an offline language pack is **not** installed → verify the Voice settings shortcut opens cleanly.
+- [ ] **Fuzzy matching & multi-number parsing:** Test `univrsity`, `fotbal`, and strings with clock times like `9:15 am 450 coffee` with Autocorrect **ON** and **OFF**.
+- [ ] **Budget tab (50/50 tabs, Loans & cascading cards):** Switch between **Expenses** and **Loans**; tap **Categories** dropdown to verify 2-column cards cascade smoothly (fill bars only on capped categories, full-width **Uncategorized** card when odd); log `"loaned 1500 to Ali"` and test the Loans checklist.
 - [ ] **Allowances & multi-currency:**
   - Log `got 15000 allowance` → verifies `+` prefix and Net remaining math.
   - Log `1 USD coffee` → switch to **Budget** tab → verify foreign currency rate card prompts for `1 USD = ? PKR`, saves per cycle, and updates totals.
-- [ ] **3-month history switcher & custom reset day:** Switch between months and change Reset Day (`1–28`).
+- [ ] **3-month history switcher & single-page Settings:** Switch between months, change Reset Day (`1–28`), and verify Settings fits cleanly on one page without scrolling.
 - [ ] **RTL & Localization:** Test all 7 locales (`en-US`, `en-GB`, `fr`, `de`, `es`, `ar`, `ur`); verify mirroring, padding, and crisp font legibility in Arabic & Urdu.
-- [ ] **Biometric App Lock:** Enable in Settings, kill the app, reopen → verify Fingerprint / Device PIN prompt.
+- [ ] **Session-aware Biometric App Lock:** Enable in Settings, close/reopen while screen stays on (remains unlocked), then turn screen off and reopen → verify Fingerprint / Device PIN prompt.
 - [ ] **CSV Export & Import (SAF):** Export to `Downloads`, delete entries, re-import the CSV → verify entries restore and re-importing again deduplicates identically.
-- [ ] **Dark mode:** Verify Dark Espresso theme contrast on all screens and dialogs.
+- [ ] **Themes:** Verify both **Light (Coffee paper)** and **Dark (Espresso)** themes (plus `System` auto-follow) across all screens and dialogs.
 
 ---
 
@@ -154,6 +156,6 @@ Even an offline app **must** have a hosted Privacy Policy URL (required because 
    git push origin v1.0.0
    ```
 4. **Post-Launch Routine:**
-   - Keep `room.schemaLocation` JSON files committed in `app/schemas/` so future Room migrations (`version = 1 → 2`) can be tested safely.
+   - Keep `room.schemaLocation` JSON files committed in `app/schemas/` so future Room migrations (`version = 1 → 2 → 3 → ...`) can be tested safely.
    - Re-verify **merged `AndroidManifest.xml` has zero `INTERNET` permission** before every single release.
    - Link the public GitHub repo (`https://github.com/raeyyanhabib/meBudget`) inside your Play Store description so privacy-conscious users can inspect the code themselves.

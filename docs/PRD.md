@@ -51,15 +51,14 @@ android {
 
 ## 3. Functional Requirements
 
-### 3.1 Fast Startup & 20–30 Second Logging Flow
-1. **Instant Home Screen:** App opens directly to Quick Entry (after optional Biometric unlock if enabled).
-2. **Dual Input Always Ready:**
-   * **Text Input Bar:** Tap and type (e.g., `450 lunch uni`) and hit Enter.
-   * **Voice Input Button:** Tap mic to open a Gemini-style live audio/upload bar.
-3. **Voice Confirmation Mechanics:**
-   * **Manual Send:** Tap the **OK / Confirm** button on the audio bar as soon as you finish speaking.
-   * **3-Second Auto-Finalize:** If there are **3 seconds of silence / no input**, the app automatically stops listening and transcribes the speech.
-4. **Preview & Confirm Card:** Displays parsed **Amount**, **Currency**, **Type (Expense / Allowance)**, **Category**, and **Note**. One tap on **Save** commits it to SQLite.
+### 3.1 Fast Startup, Onboarding & 20–30 Second Logging Flow
+1. **2-Step First-Launch Onboarding:** Opens with a one-line offline privacy promise, requires choosing a base currency from 12 major currencies (`PKR`, `USD`, `EUR`, `GBP`, `AED`, `SAR`, `CAD`, `AUD`, `INR`, `TRY`, `MYR`, `JPY`), and lets users pick from 10 pre-built category templates (each with 18–19 trigger words) or add custom ones.
+2. **Instant Home Screen:** Subsequent launches open directly to **Log** (after optional Biometric unlock if enabled and not yet unlocked in the current screen-on session).
+3. **Global Quick Entry Dock:** Pinned across all post-onboarding screens (`Log`, `Budget`, `Settings`, `Templates`, `All expenses`). Tapping the typing bar or mic from any screen jumps straight to **Log**:
+   * **Text Input Bar:** Type (e.g., `450 lunch uni` or `loaned 1500 to Ali`) and hit Done/Save.
+   * **Voice Input Button:** Tap mic to open a live audio bar with **OK / Confirm** and **3-second silence auto-finalize** (with silent-mic ANR/crash protection).
+4. **Delayed Preview & Inverted Undo Bar:** Preview card appears once at least one digit is typed, displaying parsed **Amount**, **Currency**, **Type (Expense / Allowance / Loan)**, **Category**, and **Note**. Saving or swipe-deleting triggers an inverted-contrast **Undo** bar directly underneath the Quick Entry dock, sliding the typing bar and mic upward so new entries can still be logged immediately.
+5. **Expandable Yesterday & All Expenses:** **Today** stays focused on **Log**. An animated down-arrow expands **Yesterday** inline and leads to a searchable, date-grouped **All expenses** screen for viewing, editing, or swipe-deleting entries from any past date.
 
 ### 3.2 Localization & Voice Languages
 * **6 UI Display Languages (with variants):**
@@ -76,9 +75,10 @@ android {
 * **Fuzzy Category Matching:** Uses Levenshtein edit-distance matching so minor typos or offline speech mishearings (e.g., `"univrsity"`, `"fotbal"`, `"petrl"`) still map to the right template.
 * **Autocorrect Toggle:** **ON by default** in Settings. When ON, recognized template words are cleanly normalized; when OFF, raw transcribed/typed text is preserved verbatim.
 
-### 3.4 Expense-First + Optional Allowances
-* **Everything Budget + Category Budgets:** Every expense logs to the master `transactions` table (your **Everything Budget**) and links to a category template (e.g., *University*, *Football / Sports*, *Petrol*, *Leisure*).
-* **Non-Rigid Allowances:** Users can optionally log incoming allowances/money (e.g., *"got 15000 allowance"*) to view Net Remaining Balance alongside total expenses.
+### 3.4 Expense-First, Allowances, Budget Cards & Friend Loans
+* **Everything Budget + 2-Column Category Cards:** Every expense logs to the `transactions` table and links to a category template (e.g., *University*, *Sports*, *Travelling*, *Food & Dining*). On **Budget**, a full-width 50/50 `Expenses | Loans` bar switches between cycle spending and friend loans. Tapping **Categories** cascades 2-column rectangular category cards downward with spring physics; fill bars appear only when a monthly cap is set, and an odd final **Uncategorized** card spans the full row at the same height.
+* **Non-Rigid Allowances:** Users can optionally log incoming allowances (e.g., *"got 15000 allowance"*) to view Net Remaining Balance alongside total expenses.
+* **Friend Loans Checklist:** Saying or typing *"loaned 1500 to Ali"* logs a loan in `loans`, tracked discreetly under **Budget → Loans** with a repayment checkbox and `returnedAt` timestamp.
 
 ### 3.5 Multi-Currency & Offline Conversion
 * **Default Currency:** Selected on first launch (e.g., `PKR`, `USD`, `EUR`, `GBP`, `AED`, `SAR`).
@@ -91,26 +91,29 @@ android {
 * **Custom Reset Day:** Users can set any reset day (`1–28`, e.g., **5th to 5th**) in Settings at any time.
 * **History:** Retains at least the **previous 3 months** (and scales effortlessly to years in SQLite), browsable **Month-wise**, **Category-wise**, and **Spending-wise**.
 
-### 3.7 Local Backup & Portability (CSV)
-* **Export:** Saves a clean `.csv` file locally to `Downloads/MeBudget/` via Android's Storage Access Framework (SAF).
-* **Import / Restore:** Users can send the `.csv` to another phone (Quick Share, Bluetooth, etc.) and open it inside **Me Budget**. The importer validates headers, creates any missing categories, deduplicates identical entries (`timestamp + amount + rawText`), and restores the data into Room.
+### 3.7 Local Backup, Undo Recovery & Portability (CSV)
+* **Recently Deleted Recovery:** Deleting a transaction stores a snapshot in `deleted_transactions` (trimmed to the last 10 entries), recoverable anytime from **Settings → Recently deleted** with foreign-key-safe category validation.
+* **Export:** Saves a clean `.csv` file locally via Android's Storage Access Framework (SAF) with OWASP formula-injection neutralization (`=`, `+`, `-`, `@`, `\t`, `\r`).
+* **Import / Restore:** Users can send the `.csv` to another phone (Quick Share, Bluetooth, etc.) and open it inside **meBudget**. The importer validates headers, un-escapes neutralized cells, creates any missing categories, deduplicates identical entries (`timestamp + amount + rawText`), and restores the data into Room.
 
-### 3.8 Optional Built-In App Lock
-* **Toggleable in Settings:** **OFF by default** for maximum speed; users can enable **App Lock** in Settings.
-* **Mechanism:** Uses Android's native `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (supports Fingerprint, Face Unlock, and Device PIN/Pattern fallback) with zero custom password storage.
+### 3.8 Optional Built-In App Lock & Themes
+* **Single-Page Settings:** Important budget, biometric lock, and CSV backup actions sit at the top; compact **Appearance** (`System` / `Light` Coffee Paper / `Dark` Espresso), **Display language**, **Voice language**, and **Autocorrect** controls sit below without scrolling.
+* **Mechanism:** Uses Android's native `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (OFF by default). Once unlocked, the session remains unlocked across app switches until the phone screen turns off (`ACTION_SCREEN_OFF`) or the device reboots (`BOOT_COUNT`).
 
 ---
 
-## 4. Database Schema (Room / SQLite)
+## 4. Database Schema (Room v3 / SQLite)
+
+Migrations `1 → 2` (`loans`) and `2 → 3` (`deleted_transactions`) are tested and exported under `app/schemas/`.
 
 ```kotlin
 @Entity(tableName = "categories")
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val name: String,                  // e.g., "University", "Football", "Petrol", "Leisure"
+    val name: String,                  // e.g., "University", "Sports", "Travelling", "Groceries"
     val keywords: String,              // comma-separated: "uni,university,canteen,جامعہ"
     val monthlyLimit: Double? = null,  // optional category cap
-    val colorHex: String               // e.g., "#4CAF50"
+    val colorHex: String               // e.g., "#7C5A43"
 )
 
 @Entity(
@@ -140,6 +143,39 @@ data class ExchangeRateEntity(
     val fromCurrency: String,          // e.g., "USD"
     val toDefaultRate: Double          // e.g., 278.5
 )
+
+@Entity(
+    tableName = "loans",
+    indices = [Index("timestamp"), Index("isReturned")]
+)
+data class LoanEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val personName: String,
+    val amount: Double,
+    val currencyCode: String,
+    val note: String,
+    val timestamp: Long,
+    val isReturned: Boolean = false,
+    val returnedAt: Long? = null
+)
+
+@Entity(
+    tableName = "deleted_transactions",
+    indices = [Index("deletedAt")]
+)
+data class DeletedTransactionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val originalId: Int,
+    val type: String,
+    val amount: Double,
+    val currencyCode: String,
+    val categoryId: Int?,
+    val categoryName: String?,
+    val rawText: String,
+    val note: String,
+    val timestamp: Long,
+    val deletedAt: Long
+)
 ```
 
 ---
@@ -148,50 +184,49 @@ data class ExchangeRateEntity(
 
 ```text
 app/
+├── schemas/                                 # Exported Room SQLite schemas (v2, v3)
 ├── src/main/
 │   ├── AndroidManifest.xml                  # RECORD_AUDIO only; NO INTERNET permission
 │   ├── res/
-│   │   ├── values/strings.xml               # en-US (default)
-│   │   ├── values-en-rGB/strings.xml        # en-GB
-│   │   ├── values-fr/strings.xml            # French
-│   │   ├── values-de/strings.xml            # German
-│   │   ├── values-es/strings.xml            # Spanish
-│   │   ├── values-ar/strings.xml            # Arabic (RTL)
-│   │   └── values-ur/strings.xml            # Urdu (RTL)
+│   │   ├── font/                            # Bundled SIL-OFL fonts (Crimson Pro, PT Sans, IBM Plex Mono)
+│   │   ├── mipmap-anydpi/                   # Adaptive & monochrome launcher icons
+│   │   ├── values/                          # en-US strings & light splash theme
+│   │   ├── values-night/                    # Dark Espresso splash theme
+│   │   ├── values-{en-rGB,fr,de,es,ar,ur}/  # Localized strings (RTL for ar, ur)
+│   │   └── xml/                             # locales_config.xml & data_extraction_rules.xml
 │   └── java/com/mebudget/app/
-│       ├── MeBudgetApp.kt                   # Lightweight Application + lazy AppContainer
-│       ├── MainActivity.kt                  # Single-activity Compose host + Biometric gate
+│       ├── AppContainer.kt                  # Manual lazy DI container
+│       ├── MeBudgetApp.kt                   # Application + ACTION_SCREEN_OFF lock receiver
+│       ├── MainActivity.kt                  # AppCompatActivity + Compose host + Biometric gate
 │       ├── data/
-│       │   ├── local/
-│       │   │   ├── MeBudgetDatabase.kt
-│       │   │   ├── CategoryDao.kt
-│       │   │   ├── TransactionDao.kt
-│       │   │   ├── ExchangeRateDao.kt
-│       │   │   └── Entities.kt
-│       │   ├── prefs/
-│       │   │   └── SettingsDataStore.kt     # Currency, cycle day, languages, autocorrect, appLock
-│       │   └── backup/
-│       │       ├── CsvExporter.kt
-│       │       └── CsvImporter.kt
+│       │   ├── local/                       # Entities, DAOs (Category, Transaction, Rate, Loan, Deleted), DB v3
+│       │   ├── prefs/                       # SettingsDataStore (currency, cycle, theme, language, lock)
+│       │   └── backup/                      # CsvExporter & CsvImporter
 │       ├── domain/
-│       │   ├── parser/
-│       │   │   ├── TransactionParser.kt
-│       │   │   └── FuzzyMatcher.kt
-│       │   ├── voice/
-│       │   │   └── OnDeviceVoiceManager.kt  # SpeechRecognizer + 3s silence timeout
-│       │   ├── security/
-│       │   │   └── AppLockManager.kt        # BiometricPrompt wrapper
-│       │   └── cycle/
-│       │       └── BillingCycleHelper.kt    # 1st-to-1st vs custom day math & 3-month history
+│       │   ├── parser/                      # FuzzyMatcher, TriggerDictionary & TransactionParser
+│       │   ├── voice/                       # OnDeviceVoiceManager (3s silence timeout, silent guard)
+│       │   ├── security/                    # AppLockManager (BiometricPrompt + boot-count session)
+│       │   └── cycle/                       # BillingCycleHelper
+│       ├── util/
+│       │   └── AppLogger.kt                 # Privacy-safe local Logcat logger
 │       └── ui/
-│           ├── theme/
-│           ├── components/
-│           │   ├── VoiceBar.kt              # Gemini-style audio bar + manual OK button
-│           │   ├── PreviewConfirmCard.kt
-│           │   └── ExchangeRateDialog.kt
-│           ├── home/                        # Fast Quick Entry + Today's logs
-│           ├── summary/                     # Everything & Category breakdown + 3-month switcher
-│           ├── templates/                   # Edit categories, caps & multilingual keywords
-│           └── settings/                    # Languages, autocorrect, cycle day, app lock, CSV
+│           ├── Formatters.kt                # Currency, rate, ordinal & day-header formatters
+│           ├── MeBudgetViewModel.kt         # Reactive StateFlow VM
+│           ├── theme/                       # Coffee Paper & Dark Espresso palettes, shapes, fonts, icons
+│           ├── components/                  # QuickEntryDock, CoffeePaperBackground, SwipeableTransactionRow, VoiceBar, dialogs
+│           ├── onboarding/                  # 2-step base currency & category template picker
+│           ├── home/                        # Minimal Log screen (Today, expandable Yesterday)
+│           ├── history/                     # Searchable, date-grouped All Expenses screen
+│           ├── summary/                     # 50/50 Expenses|Loans, cascading 2-col Budget cards
+│           ├── templates/                   # Edit categories, caps & keyword chips
+│           └── settings/                    # Single-page Settings + Recently deleted recovery
+├── src/test/                                # JUnit unit tests (parser, billing cycle, CSV backup)
 └── build.gradle.kts
+docs/
+├── PRD.md
+├── PLAY_STORE_SHIPPING_PLAN.md
+├── privacy-policy.md
+└── meBudget-presentation.pptx
+privacy-policy/
+└── index.html
 ```
