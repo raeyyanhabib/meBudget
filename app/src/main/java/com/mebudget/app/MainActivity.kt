@@ -34,23 +34,18 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -68,6 +63,7 @@ import com.mebudget.app.ui.components.AddEditLoanDialog
 import com.mebudget.app.ui.components.CoffeePaperBackground
 import com.mebudget.app.ui.components.EditEntryDialog
 import com.mebudget.app.ui.components.ExchangeRateDialog
+import com.mebudget.app.ui.components.QuickEntryDock
 import com.mebudget.app.ui.history.AllExpensesScreen
 import com.mebudget.app.ui.home.HomeScreen
 import com.mebudget.app.ui.onboarding.OnboardingScreen
@@ -186,33 +182,16 @@ class MainActivity : AppCompatActivity() {
             }
 
             MeBudgetTheme(darkTheme = resolvedDarkTheme) {
-                val snackbarHostState = remember { SnackbarHostState() }
+                val focusManager = LocalFocusManager.current
 
                 LaunchedEffect(uiState.settings.appLockEnabled) {
                     isAppLockEnabled = uiState.settings.appLockEnabled
                 }
 
-                val handleNoticeInline = uiState.activeTab == AppTab.LOG &&
-                    !uiState.showTemplatesScreen &&
-                    !uiState.showAllExpensesScreen
-
-                LaunchedEffect(uiState.snackbarNotice?.id, handleNoticeInline) {
+                LaunchedEffect(uiState.snackbarNotice?.id) {
                     val notice = uiState.snackbarNotice ?: return@LaunchedEffect
-                    if (handleNoticeInline) {
-                        delay(if (notice.undoLabel != null) 3_800L else 2_200L)
-                        viewModel.clearMessage()
-                    } else {
-                        val result = snackbarHostState.showSnackbar(
-                            message = notice.message,
-                            actionLabel = notice.undoLabel,
-                            duration = SnackbarDuration.Short
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            viewModel.undoLastAction()
-                        } else {
-                            viewModel.clearMessage()
-                        }
-                    }
+                    delay(if (notice.undoLabel != null) 3_800L else 2_200L)
+                    viewModel.clearMessage()
                 }
 
                 BackHandler(
@@ -258,35 +237,70 @@ class MainActivity : AppCompatActivity() {
                                     .fillMaxSize()
                                     .imePadding(),
                                 containerColor = Color.Transparent,
-                                snackbarHost = {
-                                    SnackbarHost(hostState = snackbarHostState) { data ->
-                                        Snackbar(
-                                            snackbarData = data,
-                                            containerColor = if (resolvedDarkTheme) {
-                                                Color(0xFFF8F4EC)
-                                            } else {
-                                                Color(0xFF2B221C)
-                                            },
-                                            contentColor = if (resolvedDarkTheme) {
-                                                Color(0xFF2E221B)
-                                            } else {
-                                                Color(0xFFFAF6F1)
-                                            },
-                                            actionColor = if (resolvedDarkTheme) {
-                                                Color(0xFF7C5A43)
-                                            } else {
-                                                Color(0xFFD2B49A)
-                                            },
-                                            shape = RoundedCornerShape(8.dp)
-                                        )
-                                    }
-                                },
                                 bottomBar = {
-                                    if (!uiState.showTemplatesScreen && !uiState.showAllExpensesScreen) {
-                                        MeBudgetBottomBar(
-                                            activeTab = uiState.activeTab,
-                                            onTabSelected = { viewModel.selectTab(it) }
+                                    val showBottomNav = !uiState.showTemplatesScreen && !uiState.showAllExpensesScreen
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .then(
+                                                if (!showBottomNav) Modifier.navigationBarsPadding()
+                                                else Modifier
+                                            )
+                                    ) {
+                                        QuickEntryDock(
+                                            entryInput = uiState.entryInput,
+                                            isListening = uiState.isListening,
+                                            partialVoiceText = uiState.partialVoiceText,
+                                            snackbarNotice = uiState.snackbarNotice,
+                                            isDarkTheme = resolvedDarkTheme,
+                                            onInputFocused = {
+                                                if (uiState.activeTab != AppTab.LOG ||
+                                                    uiState.showTemplatesScreen ||
+                                                    uiState.showAllExpensesScreen
+                                                ) {
+                                                    viewModel.selectTab(AppTab.LOG)
+                                                }
+                                            },
+                                            onEntryInputChange = { text ->
+                                                if (uiState.activeTab != AppTab.LOG ||
+                                                    uiState.showTemplatesScreen ||
+                                                    uiState.showAllExpensesScreen
+                                                ) {
+                                                    viewModel.selectTab(AppTab.LOG)
+                                                }
+                                                viewModel.onEntryInputChange(text)
+                                            },
+                                            onSubmit = { viewModel.savePreviewEntry() },
+                                            onMicClick = {
+                                                if (uiState.activeTab != AppTab.LOG ||
+                                                    uiState.showTemplatesScreen ||
+                                                    uiState.showAllExpensesScreen
+                                                ) {
+                                                    viewModel.selectTab(AppTab.LOG)
+                                                }
+                                                requestVoiceWithPermission()
+                                            },
+                                            onConfirmVoiceClick = {
+                                                AppLogger.action("voice_manual_confirm_click")
+                                                voiceManager.stopAndFinalize()
+                                            },
+                                            onCancelVoiceClick = {
+                                                AppLogger.action("voice_cancel_click")
+                                                voiceManager.destroy()
+                                                viewModel.setVoiceListening(false, "")
+                                            },
+                                            onUndoNoticeClick = { viewModel.undoLastAction() },
+                                            onDismissNotice = { viewModel.clearMessage() }
                                         )
+                                        if (showBottomNav) {
+                                            MeBudgetBottomBar(
+                                                activeTab = uiState.activeTab,
+                                                onTabSelected = { tab ->
+                                                    if (tab != AppTab.LOG) focusManager.clearFocus()
+                                                    viewModel.selectTab(tab)
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             ) { innerPadding ->
@@ -319,24 +333,10 @@ class MainActivity : AppCompatActivity() {
                                         when (tab) {
                                             AppTab.LOG -> HomeScreen(
                                                 uiState = uiState,
-                                                isDarkTheme = resolvedDarkTheme,
-                                                onEntryInputChange = { viewModel.onEntryInputChange(it) },
-                                                onStartVoiceClick = { requestVoiceWithPermission() },
-                                                onConfirmVoiceClick = {
-                                                    AppLogger.action("voice_manual_confirm_click")
-                                                    voiceManager.stopAndFinalize()
-                                                },
-                                                onCancelVoiceClick = {
-                                                    AppLogger.action("voice_cancel_click")
-                                                    voiceManager.destroy()
-                                                    viewModel.setVoiceListening(false, "")
-                                                },
                                                 onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
                                                 onSavePreviewClick = { viewModel.savePreviewEntry() },
                                                 onEditTransaction = { viewModel.openEditTransactionDialog(it) },
                                                 onDeleteTransaction = { viewModel.deleteTransaction(it) },
-                                                onUndoNoticeClick = { viewModel.undoLastAction() },
-                                                onDismissNotice = { viewModel.clearMessage() },
                                                 onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
                                                 onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
                                                 onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
@@ -350,6 +350,7 @@ class MainActivity : AppCompatActivity() {
                                                 onOpenExchangeRateDialog = { viewModel.openExchangeRateDialog(it) },
                                                 onEditCategoryClick = { viewModel.openEditCategoryDialog(it) },
                                                 onManageTemplatesClick = { viewModel.openTemplatesScreen() },
+                                                onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
                                                 onAddLoanClick = { viewModel.openAddLoanDialog() },
                                                 onEditLoanClick = { viewModel.openEditLoanDialog(it) },
                                                 onToggleLoanReturned = { viewModel.toggleLoanReturned(it) },

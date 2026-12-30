@@ -98,13 +98,18 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(horizontal = 20.dp)
     ) {
+        Spacer(modifier = Modifier.weight(0.55f))
+
         Text(
             text = stringResource(R.string.nav_settings),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(bottom = 14.dp)
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp)
         )
 
         // 1. Important: Budget & Cycle
@@ -136,7 +141,7 @@ fun SettingsScreen(
             onClick = { activePicker = SettingsPicker.RESET_DAY }
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // 2. Important: Security & Local Backup
         Text(
@@ -250,7 +255,7 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // 3. Simpler UI & Input Preferences (compact 2x2 icon + dropdown grid)
         Text(
@@ -414,7 +419,7 @@ fun SettingsScreen(
                 ),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 52.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -456,6 +461,8 @@ fun SettingsScreen(
                 }
             }
         }
+
+        Spacer(modifier = Modifier.weight(0.9f))
     }
 
     if (showRecentlyDeleted) {
@@ -508,9 +515,9 @@ private fun SettingsImportantRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 44.dp)
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -563,7 +570,7 @@ private fun CompactDropdownTile(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 52.dp)
     ) {
         Column(
             modifier = Modifier

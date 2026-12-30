@@ -46,7 +46,7 @@ import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetUiState
 import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetMonoStyles
-import kotlin.math.roundToInt
+import com.mebudget.app.ui.theme.parseHexColor
 
 /**
  * Latte & Espresso Monthly Summary (Budget) screen.
@@ -61,6 +61,7 @@ fun SummaryScreen(
     onOpenExchangeRateDialog: (String) -> Unit,
     onEditCategoryClick: (CategoryEntity) -> Unit,
     onManageTemplatesClick: () -> Unit,
+    onOpenAllExpensesClick: () -> Unit,
     onAddLoanClick: () -> Unit,
     onEditLoanClick: (LoanEntity) -> Unit,
     onToggleLoanReturned: (LoanEntity) -> Unit,
@@ -134,7 +135,8 @@ fun SummaryScreen(
                     onSelectCycleKey = onSelectCycleKey,
                     onOpenExchangeRateDialog = onOpenExchangeRateDialog,
                     onEditCategoryClick = onEditCategoryClick,
-                    onManageTemplatesClick = onManageTemplatesClick
+                    onManageTemplatesClick = onManageTemplatesClick,
+                    onOpenAllExpensesClick = onOpenAllExpensesClick
                 )
             }
         }
@@ -177,9 +179,9 @@ private fun ExpensesSubView(
     onSelectCycleKey: (String) -> Unit,
     onOpenExchangeRateDialog: (String) -> Unit,
     onEditCategoryClick: (CategoryEntity) -> Unit,
-    onManageTemplatesClick: () -> Unit
+    onManageTemplatesClick: () -> Unit,
+    onOpenAllExpensesClick: () -> Unit
 ) {
-    val totalCycleSpent = uiState.selectedCycleSpent
     val hasAllowance = uiState.selectedCycleAllowances > 0.0
     val isOverAllowance = hasAllowance && uiState.selectedCycleNetRemaining < 0.0
 
@@ -409,11 +411,34 @@ private fun ExpensesSubView(
             }
         }
 
-        // Flattened Categories section with progress bars on every row
+        // 2-column rectangular category cards (odd last card stretches full width at same height)
         item(key = "categories_section") {
+            val cardItems = buildList {
+                uiState.selectedCycleCategorySpends.forEach { summary ->
+                    add(
+                        BudgetCardItem(
+                            name = summary.category.name,
+                            spent = summary.spentInDefaultCurrency,
+                            cap = summary.category.monthlyLimit,
+                            colorHex = summary.category.colorHex,
+                            onClick = { onEditCategoryClick(summary.category) }
+                        )
+                    )
+                }
+                add(
+                    BudgetCardItem(
+                        name = "Uncategorized",
+                        spent = uiState.selectedCycleUncategorizedSpent,
+                        cap = null,
+                        colorHex = null,
+                        onClick = onOpenAllExpensesClick
+                    )
+                )
+            }
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -437,29 +462,29 @@ private fun ExpensesSubView(
                     }
                 }
 
-                if (uiState.selectedCycleCategorySpends.isEmpty()) {
-                    Text(
-                        text = "No budget categories yet. Open Manage templates to create one.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                } else {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    uiState.selectedCycleCategorySpends.forEachIndexed { index, summary ->
-                        CategoryProgressRow(
-                            summary = summary,
-                            totalCycleSpent = totalCycleSpent,
+                cardItems.chunked(2).forEach { rowItems ->
+                    if (rowItems.size == 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowItems.forEach { item ->
+                                CategoryBudgetCard(
+                                    item = item,
+                                    defaultCurrency = defaultCurrency,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(104.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        CategoryBudgetCard(
+                            item = rowItems.first(),
                             defaultCurrency = defaultCurrency,
-                            useAlternateBar = index % 2 == 1,
-                            onClick = { onEditCategoryClick(summary.category) }
-                        )
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(104.dp)
                         )
                     }
                 }
@@ -691,96 +716,106 @@ private fun LoanChecklistRow(
     }
 }
 
+private data class BudgetCardItem(
+    val name: String,
+    val spent: Double,
+    val cap: Double?,
+    val colorHex: String?,
+    val onClick: () -> Unit
+)
+
 @Composable
-private fun CategoryProgressRow(
-    summary: CategorySpendSummary,
-    totalCycleSpent: Double,
+private fun CategoryBudgetCard(
+    item: BudgetCardItem,
     defaultCurrency: String,
-    useAlternateBar: Boolean,
-    onClick: () -> Unit
+    modifier: Modifier = Modifier
 ) {
-    val cap = summary.category.monthlyLimit
-    val spent = summary.spentInDefaultCurrency
-    val isCapped = cap != null && cap > 0.0
-    val overCap = isCapped && spent > cap!!
-    val fraction = when {
-        isCapped -> (spent / cap!!).toFloat().coerceIn(0f, 1f)
-        totalCycleSpent > 0.0 -> (spent / totalCycleSpent).toFloat().coerceIn(0f, 1f)
-        else -> 0f
-    }
-    val statusText = when {
-        overCap -> "Over cap"
-        isCapped -> "${((spent / cap!!) * 100.0).roundToInt()}% of cap"
-        else -> "Tap to set cap"
+    val hasCap = item.cap != null && item.cap > 0.0
+    val overCap = hasCap && item.spent > item.cap!!
+    val fraction = if (hasCap) (item.spent / item.cap!!).toFloat().coerceIn(0f, 1f) else 0f
+    val accentColor = if (item.colorHex != null) {
+        parseHexColor(item.colorHex)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Surface(
+        onClick = item.onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        border = BorderStroke(
+            1.dp,
+            if (overCap) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = modifier
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = summary.category.name,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = if (isCapped) {
-                    "${Formatters.formatMoney(spent, defaultCurrency)} / ${
-                        Formatters.formatMoney(cap!!, "")
-                    }".trim()
-                } else {
-                    Formatters.formatMoney(spent, defaultCurrency)
-                },
-                style = MeBudgetMonoStyles.monoMedium,
-                color = if (overCap) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-        }
-
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(3.dp)
-                )
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .height(5.dp)
-                    .background(
-                        color = when {
-                            overCap -> MaterialTheme.colorScheme.error
-                            !isCapped -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                            useAlternateBar -> MaterialTheme.colorScheme.secondary
-                            else -> MaterialTheme.colorScheme.primary
-                        },
-                        shape = RoundedCornerShape(3.dp)
-                    )
-            )
-        }
-
-        Text(
-            text = statusText,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (overCap) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = MeBudgetIcons.categoryIconFor(item.name),
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-        )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = if (hasCap) {
+                        "${Formatters.formatMoney(item.spent, defaultCurrency)} / ${
+                            Formatters.formatMoney(item.cap!!, "")
+                        }".trim()
+                    } else {
+                        Formatters.formatMoney(item.spent, defaultCurrency)
+                    },
+                    style = MeBudgetMonoStyles.monoMedium,
+                    color = if (overCap) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                // Fill bar shown strictly when a monthly limit is set
+                if (hasCap) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(3.dp)
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .height(6.dp)
+                                .background(
+                                    color = if (overCap) MaterialTheme.colorScheme.error else accentColor,
+                                    shape = RoundedCornerShape(3.dp)
+                                )
+                        )
+                    }
+                }
+            }
+        }
     }
 }

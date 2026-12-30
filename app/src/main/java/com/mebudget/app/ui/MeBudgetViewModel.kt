@@ -103,6 +103,7 @@ data class MeBudgetUiState(
     val selectedCycleAllowances: Double = 0.0,
     val selectedCycleNetRemaining: Double = 0.0,
     val selectedCycleCategorySpends: List<CategorySpendSummary> = emptyList(),
+    val selectedCycleUncategorizedSpent: Double = 0.0,
     val selectedCycleForeignCurrencies: List<String> = emptyList(),
     val selectedCycleRates: Map<String, Double> = emptyMap(),
 
@@ -250,10 +251,15 @@ class MeBudgetViewModel(
             .sorted()
 
         val spendByCategory = mutableMapOf<Int, Double>()
+        var uncategorizedSpent = 0.0
         for (tx in cycleData.selectedTransactions) {
-            if (tx.type == "EXPENSE" && tx.categoryId != null) {
-                spendByCategory[tx.categoryId] =
-                    (spendByCategory[tx.categoryId] ?: 0.0) + convertAmount(tx, selectedRatesMap)
+            if (tx.type == "EXPENSE") {
+                val amount = convertAmount(tx, selectedRatesMap)
+                if (tx.categoryId != null) {
+                    spendByCategory[tx.categoryId] = (spendByCategory[tx.categoryId] ?: 0.0) + amount
+                } else {
+                    uncategorizedSpent += amount
+                }
             }
         }
         val categorySummaries = categories.map { cat ->
@@ -309,6 +315,7 @@ class MeBudgetViewModel(
             selectedCycleAllowances = selectedAllowances,
             selectedCycleNetRemaining = selectedAllowances - selectedSpent,
             selectedCycleCategorySpends = categorySummaries,
+            selectedCycleUncategorizedSpent = uncategorizedSpent,
             selectedCycleForeignCurrencies = foreignCurrencies,
             selectedCycleRates = selectedRatesMap,
             loans = loans,
