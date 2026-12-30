@@ -2,7 +2,7 @@
 
 Ultra-fast, **100% offline** personal expense & allowance tracker for Android — designed to complete a full entry within a **20–30 second window** (pay at a stand, log while walking to your table).
 
-> **Current Status:** The **Latte & Espresso** Jetpack Compose UI, crisp offline bundled typography, reactive `MeBudgetViewModel` (Room + DataStore + on-device voice + biometric lock + SAF CSV), adaptive launcher icon, and end-to-end [Play Store Shipping Plan](docs/PLAY_STORE_SHIPPING_PLAN.md) are implemented. Ready for Gradle sync and device QA in Android Studio.
+> **Current Status:** Production release build verified (~3.65 MB R8-shrunk APK, **537.5 ms** baseline median cold start on Infinix X6840 / Android 16). Includes the **Latte & Espresso** Compose UI, performance optimizations, shared `SaveEntryUseCase`, 4×2 write-only **Quick Log** home-screen widget, in-app **Privacy & About** screen, and [Play Store Shipping Plan](docs/PLAY_STORE_SHIPPING_PLAN.md).
 
 ---
 
@@ -26,7 +26,8 @@ Ultra-fast, **100% offline** personal expense & allowance tracker for Android �
 - **Coffee Paper & Dark Espresso Themes:** Follows the system theme by default with an in-app **Appearance** switcher (`System`, `Light` papery off-white with subtle procedural coffee stains, `Dark` espresso).
 - **Safer Deletes, Swipe-to-Delete & Undo History:** Swipe left on any expense to reveal a red bin and delete with a brief **Undo** bar; restore any of your last 10 deleted entries from **Settings → Recently deleted** (persisted in Room v3).
 - **Loans Checklist:** Log `"loaned 1500 to Ali"` by text or voice and track repayment inside **Budget → Loans**.
-- **Single-Page Settings:** Important budget, biometric lock, and backup actions sit on top; compact icon + dropdown preferences sit cleanly below without scrolling.
+- **Single-Page Settings + Privacy & About:** Important budget, biometric lock, and backup actions sit on top; compact icon + dropdown preferences sit below without scrolling, plus a **Privacy, source & feedback** row opening the in-app Privacy Policy, GitHub source link, live web policy link, and suggestions email (`raeyyanhabib12@gmail.com`).
+- **Write-Only 4×2 Home-Screen Widget:** A static `AppWidgetProvider` (`RemoteViews`) with only **"Add expense"** and **mic** buttons — zero saved data displayed. Launches the translucent `QuickLogActivity` sheet using the shared `SaveEntryUseCase` save path (with single-submission guard), syncs Appearance & UI locale automatically, hides from the lock screen on API 36+ (`home_screen|not_keyguard`), and adds entries without unlocking App Lock.
 - **Local CSV Backup & Restore:** Export/import via Android's Storage Access Framework (SAF) with OWASP formula-injection neutralization, header validation, missing-category creation, and duplicate detection (`timestamp + amount + rawText`).
 - **Session-Aware App Lock:** Off by default. Uses native `BiometricPrompt` (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`) and stays unlocked across app switches until the phone screen turns off or the device reboots.
 
@@ -42,7 +43,7 @@ Ultra-fast, **100% offline** personal expense & allowance tracker for Android �
 | Offline Voice | `SpeechRecognizer.createOnDeviceSpeechRecognizer()` (API 31+) |
 | App Lock | `androidx.biometric:biometric` |
 | DI | Manual `AppContainer` |
-| SDK Levels | `minSdk = 31` (Android 12+), `targetSdk = 35` (Android 15) |
+| SDK Levels | `compileSdk = 36`, `minSdk = 31` (Android 12+), `targetSdk = 35` (Android 15) |
 
 ---
 

@@ -40,12 +40,18 @@ meBudget only interacts with the minimum Android capabilities required for its o
 
 ---
 
-## 3. On-Device Voice Processing
+## 3. On-Device Voice Processing & Quick Log Widget
 
 If you choose to use voice logging:
 - Speech recognition is delegated directly to Android's **on-device** speech recognition service (Android 12+, API 31+).
 - If the required offline language pack is not installed on your phone, meBudget prompts you to open Android's Voice Input settings so you can install it, and lets you continue typing in the meantime.
 - meBudget does not save raw audio recordings and does not send audio to any server operated by the developer.
+
+**Home-Screen Quick Log Widget (Write-Only):**
+- The optional 4×2 home-screen widget never displays amounts, balances, categories, history, or any saved data.
+- Tapping its text or microphone button opens a translucent write-only sheet (`QuickLogActivity`) so you can add a new entry **without unlocking App Lock**. Because it is strictly write-only, nothing saved in the app is visible from the widget or sheet.
+- On Android 16+ (API 36+), the widget is marked `home_screen|not_keyguard` so it cannot appear on the lock screen.
+- You can also read a summary of this policy offline inside the app under **Settings → Privacy, source & feedback**.
 
 ---
 

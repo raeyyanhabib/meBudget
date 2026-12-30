@@ -11,7 +11,7 @@
 
 * **Zero Network / 100% Offline:** The `INTERNET` permission is strictly omitted from `AndroidManifest.xml`. All data stays on the phone. No accounts, no logins, no cloud sync, no telemetry.
 * **Sub-Second Startup & 20–30s Logging Flow:** Cold start under **~600 ms** by using manual Dependency Injection (no Hilt/Dagger reflection), lazy database initialization, and landing directly on the Quick Entry screen with both **Voice** and **Text** inputs immediately ready.
-* **Ultra-Lightweight Footprint:** Achieved via Native Kotlin, Jetpack Compose, Android's built-in SQLite (Room), Android's built-in on-device speech recognizer (**0 MB** added), R8 full-mode shrinking, resource shrinking, and Material Core vector icons (no `material-icons-extended`).
+* **Ultra-Lightweight Footprint:** Achieved via Native Kotlin, Jetpack Compose, Android's built-in SQLite (Room), Android's built-in on-device speech recognizer (**0 MB** added), R8 full-mode shrinking, resource shrinking, `androidx.profileinstaller` (~32 KB), and custom stroke vector icons in `MeBudgetIcons.kt` (no `material-icons-core` or `material-icons-extended`).
 
 ---
 
@@ -30,6 +30,7 @@
 ### Key `app/build.gradle.kts` Flags
 ```kotlin
 android {
+    compileSdk = 36
     defaultConfig {
         minSdk = 31
         targetSdk = 35
@@ -59,6 +60,7 @@ android {
    * **Voice Input Button:** Tap mic to open a live audio bar with **OK / Confirm** and **3-second silence auto-finalize** (with silent-mic ANR/crash protection).
 4. **Delayed Preview & Inverted Undo Bar:** Preview card appears once at least one digit is typed, displaying parsed **Amount**, **Currency**, **Type (Expense / Allowance / Loan)**, **Category**, and **Note**. Saving or swipe-deleting triggers an inverted-contrast **Undo** bar directly underneath the Quick Entry dock, sliding the typing bar and mic upward so new entries can still be logged immediately.
 5. **Expandable Yesterday & All Expenses:** **Today** stays focused on **Log**. An animated down-arrow expands **Yesterday** inline and leads to a searchable, date-grouped **All expenses** screen for viewing, editing, or swipe-deleting entries from any past date.
+6. **Quick Log Home-Screen Widget (4×2, Write-Only):** A static `AppWidgetProvider` (`RemoteViews`) with only an **"Add expense"** button and a **mic** button. It never displays balances, totals, categories, history, or any saved data. Tapping either launches `QuickLogActivity` (a translucent sheet over the home screen using the shared `SaveEntryUseCase` path with single-submission protection). It works **without unlocking App Lock** because it is strictly write-only, and hides from the lock screen on API 36+ via `res/xml-v36/quick_log_widget_info.xml` (`home_screen|not_keyguard`).
 
 ### 3.2 Localization & Voice Languages
 * **6 UI Display Languages (with variants):**
@@ -81,7 +83,7 @@ android {
 * **Friend Loans Checklist:** Saying or typing *"loaned 1500 to Ali"* logs a loan in `loans`, tracked discreetly under **Budget → Loans** with a repayment checkbox and `returnedAt` timestamp.
 
 ### 3.5 Multi-Currency & Offline Conversion
-* **Default Currency:** Selected on first launch (e.g., `PKR`, `USD`, `EUR`, `GBP`, `AED`, `SAR`).
+* **Default Currency:** Selected on first launch from 12 major currencies (`PKR`, `USD`, `EUR`, `GBP`, `AED`, `SAR`, `CAD`, `AUD`, `INR`, `TRY`, `MYR`, `JPY`). Text/voice parsing currently recognizes 6 currency aliases (`USD`, `EUR`, `GBP`, `PKR`, `AED`, `SAR`).
 * **Foreign Currency Logging:** If a user logs another currency (e.g., *"spent 1 USD coffee"* while default is `PKR`), it is stored separately with its original `amount` and `currencyCode`.
 * **User-Entered Exchange Rate:** When viewing the **Monthly Summary / Income Report**, if foreign-currency transactions exist without a saved rate for that cycle, the app prompts the user to enter their exchange rate (e.g., `1 USD = 278 PKR`). The rate is saved locally for that cycle (editable anytime) and used to compute converted totals.
 
@@ -96,9 +98,9 @@ android {
 * **Export:** Saves a clean `.csv` file locally via Android's Storage Access Framework (SAF) with OWASP formula-injection neutralization (`=`, `+`, `-`, `@`, `\t`, `\r`).
 * **Import / Restore:** Users can send the `.csv` to another phone (Quick Share, Bluetooth, etc.) and open it inside **meBudget**. The importer validates headers, un-escapes neutralized cells, creates any missing categories, deduplicates identical entries (`timestamp + amount + rawText`), and restores the data into Room.
 
-### 3.8 Optional Built-In App Lock & Themes
-* **Single-Page Settings:** Important budget, biometric lock, and CSV backup actions sit at the top; compact **Appearance** (`System` / `Light` Coffee Paper / `Dark` Espresso), **Display language**, **Voice language**, and **Autocorrect** controls sit below without scrolling.
-* **Mechanism:** Uses Android's native `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (OFF by default). Once unlocked, the session remains unlocked across app switches until the phone screen turns off (`ACTION_SCREEN_OFF`) or the device reboots (`BOOT_COUNT`).
+### 3.8 Optional Built-In App Lock, Themes & Privacy Page
+* **Single-Page Settings:** Important budget, biometric lock, and CSV backup actions sit at the top; compact **Appearance** (`System` / `Light` Coffee Paper / `Dark` Espresso), **Display language**, **Voice language**, and **Autocorrect** controls sit below, followed by a single **Privacy, source & feedback** row opening the in-app **Privacy & About** page (GitHub link, live web Privacy Policy link, suggestions email `raeyyanhabib12@gmail.com`, and full offline privacy summary).
+* **Mechanism:** Uses Android's native `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (OFF by default). Once unlocked, the session remains unlocked across app switches until the phone screen turns off (`ACTION_SCREEN_OFF`) or the device reboots (`BOOT_COUNT`). The Quick Log home-screen widget is write-only and intentionally bypasses App Lock without revealing any saved data.
 
 ---
 
@@ -189,38 +191,44 @@ app/
 │   ├── AndroidManifest.xml                  # RECORD_AUDIO only; NO INTERNET permission
 │   ├── res/
 │   │   ├── font/                            # Bundled SIL-OFL fonts (Crimson Pro, PT Sans, IBM Plex Mono)
+│   │   ├── layout/                          # Static widget LTR/RTL & preview RemoteViews layouts
 │   │   ├── mipmap-anydpi/                   # Adaptive & monochrome launcher icons
-│   │   ├── values/                          # en-US strings & light splash theme
-│   │   ├── values-night/                    # Dark Espresso splash theme
+│   │   ├── values/                          # en-US strings & light/QuickLog themes
+│   │   ├── values-night/                    # Dark Espresso & QuickLog themes
 │   │   ├── values-{en-rGB,fr,de,es,ar,ur}/  # Localized strings (RTL for ar, ur)
-│   │   └── xml/                             # locales_config.xml & data_extraction_rules.xml
+│   │   ├── xml/                             # locales_config.xml, data_extraction_rules.xml, widget info
+│   │   └── xml-v36/                         # API 36+ widget info (home_screen|not_keyguard)
 │   └── java/com/mebudget/app/
-│       ├── AppContainer.kt                  # Manual lazy DI container
-│       ├── MeBudgetApp.kt                   # Application + ACTION_SCREEN_OFF lock receiver
+│       ├── AppContainer.kt                  # Manual lazy DI container (incl. SaveEntryUseCase)
+│       ├── MeBudgetApp.kt                   # Application + ACTION_SCREEN_OFF + debug StrictMode
 │       ├── MainActivity.kt                  # AppCompatActivity + Compose host + Biometric gate
 │       ├── data/
-│       │   ├── local/                       # Entities, DAOs (Category, Transaction, Rate, Loan, Deleted), DB v3
-│       │   ├── prefs/                       # SettingsDataStore (currency, cycle, theme, language, lock)
+│       │   ├── local/                       # Entities, DAOs (SQL totals, LoanDao, DeletedDao), DB v3
+│       │   ├── prefs/                       # SettingsDataStore & UserSettingsReader
 │       │   └── backup/                      # CsvExporter & CsvImporter
 │       ├── domain/
-│       │   ├── parser/                      # FuzzyMatcher, TriggerDictionary & TransactionParser
-│       │   ├── voice/                       # OnDeviceVoiceManager (3s silence timeout, silent guard)
+│       │   ├── entry/                       # SaveEntryUseCase & SaveEntryResult (shared save path)
+│       │   ├── parser/                      # CategoryKeywordIndex, FuzzyMatcher, TriggerDictionary, TransactionParser
+│       │   ├── voice/                       # OnDeviceVoiceManager (3s silence timeout, silent guard, cancel)
 │       │   ├── security/                    # AppLockManager (BiometricPrompt + boot-count session)
 │       │   └── cycle/                       # BillingCycleHelper
+│       ├── widget/                          # QuickLogWidgetProvider, Renderer, Updater, Activity, Submitter
 │       ├── util/
+│       │   ├── AppLinks.kt                  # GitHub repo, live privacy policy URL & suggestions email
 │       │   └── AppLogger.kt                 # Privacy-safe local Logcat logger
 │       └── ui/
-│           ├── Formatters.kt                # Currency, rate, ordinal & day-header formatters
-│           ├── MeBudgetViewModel.kt         # Reactive StateFlow VM
+│           ├── Formatters.kt                # Cached NumberFormat & DateTimeFormatter helpers
+│           ├── MeBudgetViewModel.kt         # Split @Immutable StateFlow VM + debounced preview
+│           ├── state/                       # Narrow @Immutable UI state classes
 │           ├── theme/                       # Coffee Paper & Dark Espresso palettes, shapes, fonts, icons
-│           ├── components/                  # QuickEntryDock, CoffeePaperBackground, SwipeableTransactionRow, VoiceBar, dialogs
+│           ├── components/                  # QuickEntryDock, CoffeePaperBackground (bitmap-cached), VoiceBar, dialogs
 │           ├── onboarding/                  # 2-step base currency & category template picker
-│           ├── home/                        # Minimal Log screen (Today, expandable Yesterday)
+│           ├── home/                        # Minimal Log screen (keyed lazy Today & Yesterday)
 │           ├── history/                     # Searchable, date-grouped All Expenses screen
 │           ├── summary/                     # 50/50 Expenses|Loans, cascading 2-col Budget cards
 │           ├── templates/                   # Edit categories, caps & keyword chips
-│           └── settings/                    # Single-page Settings + Recently deleted recovery
-├── src/test/                                # JUnit unit tests (parser, billing cycle, CSV backup)
+│           └── settings/                    # Single-page Settings + PrivacyAboutScreen + Recently deleted
+├── src/test/                                # JUnit tests (parser, SaveEntryUseCase, QuickLogSubmitter, cycle, CSV)
 └── build.gradle.kts
 docs/
 ├── PRD.md
