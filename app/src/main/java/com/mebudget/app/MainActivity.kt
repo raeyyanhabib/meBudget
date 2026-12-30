@@ -91,7 +91,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voiceManager: OnDeviceVoiceManager
     private var appUnlocked by mutableStateOf(true)
     private var isAppLockEnabled = false
-    private var suppressNextAutoLock = false
     private var lockPromptActive = false
 
     private val recordAudioLauncher = registerForActivityResult(
@@ -154,7 +153,10 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val initialSettings = (application as MeBudgetApp).container.settingsDataStore.settingsFlow.first()
             isAppLockEnabled = initialSettings.appLockEnabled
-            if (isAppLockEnabled && AppLockManager.canAuthenticate(this@MainActivity)) {
+            if (isAppLockEnabled &&
+                !AppLockManager.isUnlockedForCurrentSession(this@MainActivity) &&
+                AppLockManager.canAuthenticate(this@MainActivity)
+            ) {
                 appUnlocked = false
                 triggerBiometricUnlock()
             }
@@ -378,18 +380,21 @@ class MainActivity : AppCompatActivity() {
                                                     } else {
                                                         isAppLockEnabled = enabled
                                                         viewModel.setAppLockEnabled(enabled)
-                                                        if (enabled) appUnlocked = true
+                                                        if (enabled) {
+                                                            AppLockManager.markUnlocked(this@MainActivity)
+                                                        } else {
+                                                            AppLockManager.clearUnlockedSession(this@MainActivity)
+                                                        }
+                                                        appUnlocked = true
                                                     }
                                                 },
                                                 onRestoreDeletedTransaction = { viewModel.restoreDeletedTransaction(it) },
                                                 onExportCsvClick = {
                                                     AppLogger.action("csv_export_click")
-                                                    suppressNextAutoLock = true
                                                     exportCsvLauncher.launch("meBudget-${LocalDate.now()}.csv")
                                                 },
                                                 onImportCsvClick = {
                                                     AppLogger.action("csv_import_click")
-                                                    suppressNextAutoLock = true
                                                     importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
                                                 },
                                                 modifier = contentModifier
@@ -466,10 +471,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        val wasSuppressed = suppressNextAutoLock
-        suppressNextAutoLock = false
-        if (isAppLockEnabled && !appUnlocked && !wasSuppressed) {
-            triggerBiometricUnlock()
+        if (isAppLockEnabled && AppLockManager.canAuthenticate(this)) {
+            if (!AppLockManager.isUnlockedForCurrentSession(this)) {
+                appUnlocked = false
+                triggerBiometricUnlock()
+            } else {
+                appUnlocked = true
+            }
         }
     }
 
@@ -478,10 +486,6 @@ class MainActivity : AppCompatActivity() {
             AppLogger.action("voice_stopped_on_background")
             voiceManager.destroy()
             viewModel.setVoiceListening(false, "")
-        }
-        if (isAppLockEnabled && !isChangingConfigurations && !suppressNextAutoLock) {
-            AppLogger.action("app_auto_locked_on_background")
-            appUnlocked = false
         }
         super.onStop()
     }
@@ -495,7 +499,6 @@ class MainActivity : AppCompatActivity() {
         if (granted) {
             startVoiceCapture()
         } else {
-            suppressNextAutoLock = true
             recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -519,6 +522,7 @@ class MainActivity : AppCompatActivity() {
             subtitle = getString(R.string.app_lock_subtitle),
             onSuccess = {
                 lockPromptActive = false
+                AppLockManager.markUnlocked(this)
                 appUnlocked = true
             },
             onFailure = {

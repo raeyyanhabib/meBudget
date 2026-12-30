@@ -3,7 +3,10 @@ package com.mebudget.app.ui.settings
 import android.content.Intent
 import android.provider.Settings
 import android.speech.SpeechRecognizer
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +48,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -410,25 +419,41 @@ fun SettingsScreen(
                 }
             }
 
+            val trackColor by animateColorAsState(
+                targetValue = if (settings.autocorrectEnabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+                animationSpec = tween(160),
+                label = "autocorrect_track"
+            )
+            val thumbColor by animateColorAsState(
+                targetValue = if (settings.autocorrectEnabled) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(160),
+                label = "autocorrect_thumb"
+            )
+
             Surface(
                 onClick = { onToggleAutocorrect(!settings.autocorrectEnabled) },
                 shape = RoundedCornerShape(8.dp),
-                color = if (settings.autocorrectEnabled) {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                } else {
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
-                },
-                border = BorderStroke(
-                    1.dp,
-                    if (settings.autocorrectEnabled) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    }
-                ),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 52.dp)
+                    .semantics {
+                        role = Role.Switch
+                        toggleableState = if (settings.autocorrectEnabled) {
+                            ToggleableState.On
+                        } else {
+                            ToggleableState.Off
+                        }
+                    }
             ) {
                 Column(
                     modifier = Modifier
@@ -443,11 +468,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = MeBudgetIcons.Check,
                             contentDescription = null,
-                            tint = if (settings.autocorrectEnabled) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
@@ -458,15 +479,35 @@ fun SettingsScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = if (settings.autocorrectEnabled) "On" else "Off",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (settings.autocorrectEnabled) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (settings.autocorrectEnabled) "On" else "Off",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(32.dp)
+                                .height(18.dp)
+                                .background(trackColor, RoundedCornerShape(999.dp))
+                                .padding(2.dp),
+                            contentAlignment = if (settings.autocorrectEnabled) {
+                                Alignment.CenterEnd
+                            } else {
+                                Alignment.CenterStart
+                            }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .background(thumbColor, RoundedCornerShape(999.dp))
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
