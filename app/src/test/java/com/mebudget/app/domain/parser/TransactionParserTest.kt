@@ -213,4 +213,42 @@ class TransactionParserTest {
             assertEquals("Currency for: $input", expectedCurrency, parsed.currencyCode)
         }
     }
+
+    @Test
+    fun parse_supportsShorthandMultipliersAndUsCoins() {
+        val cases = listOf(
+            Triple("5k shopping", 5000.0, "PKR"),
+            Triple("2.5k petrol", 2500.0, "PKR"),
+            Triple("5 grand rent", 5000.0, "PKR"),
+            Triple("a grand taxi", 1000.0, "PKR"),
+            Triple("half a grand lunch", 500.0, "PKR"),
+            Triple("5m house", 5_000_000.0, "PKR"),
+            Triple("1.5 million car", 1_500_000.0, "PKR"),
+            Triple("50 cents gum", 0.50, "USD"),
+            Triple("50¢ gum", 0.50, "USD"),
+            Triple("a quarter parking", 0.25, "USD"),
+            Triple("3 quarters parking", 0.75, "USD"),
+            Triple("three quarters arcade", 0.75, "USD"),
+            Triple("2 dimes candy", 0.20, "USD"),
+            Triple("2 dollars 50 cents coffee", 2.50, "USD"),
+            Triple("2 dollars and 50 cents coffee", 2.50, "USD"),
+            Triple("5 dollars and a quarter lunch", 5.25, "USD")
+        )
+        cases.forEach { (input, expectedAmount, expectedCurrency) ->
+            val parsed = TransactionParser.parse(
+                input = input,
+                defaultCurrency = "PKR",
+                categories = defaultCategories,
+                autocorrectEnabled = true
+            )
+            assertEquals("Amount for: $input", expectedAmount, parsed.amount!!, 0.001)
+            assertEquals("Currency for: $input", expectedCurrency, parsed.currencyCode)
+        }
+
+        val loanGrand = TransactionParser.parse("loaned 5 grand to Ali", "PKR", defaultCategories, true)
+        assertEquals("LOAN", loanGrand.type)
+        assertEquals(5000.0, loanGrand.amount!!, 0.001)
+        assertEquals("Ali", loanGrand.personName)
+        assertEquals("PKR", loanGrand.currencyCode)
+    }
 }

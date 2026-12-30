@@ -69,6 +69,7 @@ fun HomeScreen(
     entryInput: String,
     onEditPreviewClick: () -> Unit,
     onSavePreviewClick: () -> Unit,
+    onDiscardPreviewClick: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
     onOpenAllExpensesClick: () -> Unit,
@@ -175,6 +176,7 @@ fun HomeScreen(
                                 },
                                 onEdit = onEditPreviewClick,
                                 onSave = onSavePreviewClick,
+                                onDiscard = onDiscardPreviewClick,
                                 modifier = Modifier.padding(top = 16.dp)
                             )
                         }

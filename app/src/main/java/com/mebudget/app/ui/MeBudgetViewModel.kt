@@ -674,6 +674,17 @@ class MeBudgetViewModel(
         navState.value = navState.value.copy(editingDraft = null)
     }
 
+    fun clearEntryInput() {
+        AppLogger.action("preview_discard_click")
+        _entryDockState.value = _entryDockState.value.copy(entryInput = "")
+    }
+
+    fun discardEditingDraft() {
+        AppLogger.action("edit_draft_discard")
+        navState.value = navState.value.copy(editingDraft = null)
+        _entryDockState.value = _entryDockState.value.copy(entryInput = "")
+    }
+
     fun savePreviewEntry() {
         val raw = _entryDockState.value.entryInput.trim()
         if (raw.isEmpty()) return

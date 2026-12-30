@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +42,7 @@ fun PreviewConfirmCard(
     rawInput: String,
     onEdit: () -> Unit,
     onSave: () -> Unit,
+    onDiscard: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isAllowance = parsed.type == "ALLOWANCE"
@@ -120,37 +122,51 @@ fun PreviewConfirmCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
-                    onClick = onEdit,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.heightIn(min = 42.dp)
+                IconButton(
+                    onClick = onDiscard,
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.action_edit),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Icon(
+                        imageVector = MeBudgetIcons.Delete,
+                        contentDescription = stringResource(R.string.action_delete),
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-                Button(
-                    onClick = onSave,
-                    enabled = parsed.amount != null && parsed.amount > 0.0,
-                    shape = RoundedCornerShape(6.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .heightIn(min = 42.dp)
-                ) {
-                    Text(
-                        text = if (isLoan) "Save loan" else stringResource(R.string.action_save),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onEdit,
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.heightIn(min = 42.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_edit),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Button(
+                        onClick = onSave,
+                        enabled = parsed.amount != null && parsed.amount > 0.0,
+                        shape = RoundedCornerShape(6.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .heightIn(min = 42.dp)
+                    ) {
+                        Text(
+                            text = if (isLoan) "Save loan" else stringResource(R.string.action_save),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
         }

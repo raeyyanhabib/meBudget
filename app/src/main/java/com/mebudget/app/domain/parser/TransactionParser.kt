@@ -18,7 +18,16 @@ object TransactionParser {
     private val whitespaceRegex = Regex("""\s+""")
     private val timeRegex = Regex("""\b\d{1,2}:\d{2}\b""")
     private val amountCandidateRegex = Regex(
-        """(?i)(?<![a-z0-9])(?<prefix>[$€£]|rs\.?\s*)?(?<num>\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?<suffix>[a-z$€£]+)?"""
+        """(?i)(?<![a-z0-9])(?<prefix>[$€£]|rs\.?\s*)?(?<num>\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?<suffix>[a-z$€£¢]+)?"""
+    )
+    private val combinedDollarAndCoinRegex = Regex(
+        """(?i)(?:(?<sym>[$])\s*(?<dnum>\d+(?:\.\d{1,2})?)|(?<dnum2>\d+(?:\.\d{1,2})?)\s*(?:dollars?|usd|bucks?))\s*(?:and\s+)?(?:(?<cnum>\d+(?:\.\d{1,2})?)|(?<cword>a|an|one|two|three|four|five|six|seven|eight|nine|ten|twenty-five|twenty|fifty|seventy-five))\s*(?<cunit>cents?|¢|quarters?|dimes?|nickels?|pennies|penny)\b"""
+    )
+    private val standaloneWordCoinRegex = Regex(
+        """(?i)\b(?<qword>a|an|one|two|three|four|five|six|seven|eight|nine|ten|twenty-five|twenty|fifty|seventy-five)\s+(?<cunit>cents?|quarters?|dimes?|nickels?|pennies|penny)\b"""
+    )
+    private val wordMultiplierRegex = Regex(
+        """(?i)\b(?:(?<half>half)\s+(?:a\s+)?|(?<qword>a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+)(?<mult>grand|thousand|million|mil|billion|lakh|lac|crore)\b"""
     )
     private val punctuationTrimChars = charArrayOf('.', ',', '!', '?', ';', ':', '\'', '\u2019')
 
@@ -159,15 +168,41 @@ object TransactionParser {
         cleanInput: String
     ): Pair<Double?, String?> {
         val timeRanges = timeRegex.findAll(cleanInput).map { it.range }.toList()
+        val consumedRanges = mutableListOf<IntRange>()
         val candidates = mutableListOf<AmountCandidate>()
 
+        // Pass A: Combined dollar + coin expressions (e.g., "2 dollars and 50 cents", "5 dollars and a quarter")
+        for (match in combinedDollarAndCoinRegex.findAll(cleanInput)) {
+            val dollarRaw = match.groups["dnum"]?.value ?: match.groups["dnum2"]?.value ?: continue
+            val dollars = dollarRaw.toDoubleOrNull() ?: continue
+            val coinQty = match.groups["cnum"]?.value?.toDoubleOrNull()
+                ?: match.groups["cword"]?.value?.lowercase(Locale.ROOT)?.let { TriggerDictionary.wordNumbers[it] }
+                ?: continue
+            val coinUnitKey = match.groups["cunit"]?.value?.lowercase(Locale.ROOT) ?: continue
+            val coinUnitValue = TriggerDictionary.usdCoinUnits[coinUnitKey] ?: continue
+            val total = kotlin.math.round((dollars + coinQty * coinUnitValue) * 100.0) / 100.0
+            consumedRanges.add(match.range)
+            candidates.add(
+                AmountCandidate(
+                    value = total,
+                    currencyCode = "USD",
+                    score = 130,
+                    startIndex = match.range.first
+                )
+            )
+        }
+
+        // Pass B: Numeric candidates (with optional shorthand multipliers k/grand/m/million/lakh/crore or coin units)
         for (match in amountCandidateRegex.findAll(cleanInput)) {
             if (timeRanges.any { match.range.first <= it.last && match.range.last >= it.first }) {
                 continue
             }
+            if (consumedRanges.any { match.range.first <= it.last && match.range.last >= it.first }) {
+                continue
+            }
 
             val rawNum = match.groups["num"]?.value ?: continue
-            val value = rawNum.replace(",", "").toDoubleOrNull() ?: continue
+            val baseValue = rawNum.replace(",", "").toDoubleOrNull() ?: continue
 
             val rawPrefix = match.groups["prefix"]?.value?.trim()?.trimEnd('.')?.lowercase(Locale.ROOT).orEmpty()
             val rawSuffix = match.groups["suffix"]?.value?.trim(*punctuationTrimChars)?.lowercase(Locale.ROOT).orEmpty()
@@ -187,15 +222,34 @@ object TransactionParser {
                 ?: TriggerDictionary.currencyAliases[rawSuffix]
             val adjacentCurrency = TriggerDictionary.currencyAliases[prevWord]
                 ?: TriggerDictionary.currencyAliases[nextWord]
-            val currencyCode = attachedCurrency ?: adjacentCurrency
 
-            val hasNonPriceUnit = rawSuffix in TriggerDictionary.nonPriceUnitWords ||
-                rawSuffix in TriggerDictionary.ordinalSuffixes ||
-                nextWord in TriggerDictionary.nonPriceUnitWords
+            val coinUnitValue = TriggerDictionary.usdCoinUnits[rawSuffix]
+                ?: TriggerDictionary.usdCoinUnits[nextWord]
+            val multiplier = TriggerDictionary.amountMultiplierWords[rawSuffix]
+                ?: TriggerDictionary.amountMultiplierWords[nextWord]
+
+            val value = when {
+                coinUnitValue != null -> kotlin.math.round((baseValue * coinUnitValue) * 100.0) / 100.0
+                multiplier != null -> baseValue * multiplier
+                else -> baseValue
+            }
+            val currencyCode = when {
+                coinUnitValue != null -> "USD"
+                else -> attachedCurrency ?: adjacentCurrency
+            }
+
+            val hasNonPriceUnit = coinUnitValue == null && multiplier == null && (
+                rawSuffix in TriggerDictionary.nonPriceUnitWords ||
+                    rawSuffix in TriggerDictionary.ordinalSuffixes ||
+                    nextWord in TriggerDictionary.nonPriceUnitWords
+                )
 
             var score = 0
             if (currencyCode != null) {
                 score += 100
+            }
+            if (multiplier != null) {
+                score += 60
             }
             if (!hasNonPriceUnit && prevWord in TriggerDictionary.priceCueWords) {
                 score += 50
@@ -206,7 +260,8 @@ object TransactionParser {
             if (hasNonPriceUnit) {
                 score -= 80
             }
-            val isSmallWholeInt = !rawNum.contains(',') && !rawNum.contains('.') && value in 1.0..20.0
+            val isSmallWholeInt = multiplier == null && coinUnitValue == null &&
+                !rawNum.contains(',') && !rawNum.contains('.') && value in 1.0..20.0
             if (isSmallWholeInt && currencyCode == null && !hasNonPriceUnit &&
                 nextWord.isNotEmpty() && nextWord !in TriggerDictionary.priceCueWords
             ) {
@@ -218,6 +273,49 @@ object TransactionParser {
                     value = value,
                     currencyCode = currencyCode,
                     score = score,
+                    startIndex = match.range.first
+                )
+            )
+        }
+
+        // Pass C: Standalone word coin expressions (e.g., "a quarter", "three quarters", "fifty cents")
+        for (match in standaloneWordCoinRegex.findAll(cleanInput)) {
+            if (consumedRanges.any { match.range.first <= it.last && match.range.last >= it.first }) {
+                continue
+            }
+            val qtyWord = match.groups["qword"]?.value?.lowercase(Locale.ROOT) ?: continue
+            val qty = TriggerDictionary.wordNumbers[qtyWord] ?: continue
+            val unitKey = match.groups["cunit"]?.value?.lowercase(Locale.ROOT) ?: continue
+            val unitValue = TriggerDictionary.usdCoinUnits[unitKey] ?: continue
+            val total = kotlin.math.round((qty * unitValue) * 100.0) / 100.0
+            candidates.add(
+                AmountCandidate(
+                    value = total,
+                    currencyCode = "USD",
+                    score = 105,
+                    startIndex = match.range.first
+                )
+            )
+        }
+
+        // Pass D: Word-quantified multipliers (e.g., "a grand", "half a grand", "two million")
+        for (match in wordMultiplierRegex.findAll(cleanInput)) {
+            if (consumedRanges.any { match.range.first <= it.last && match.range.last >= it.first }) {
+                continue
+            }
+            val qty = if (match.groups["half"] != null) {
+                0.5
+            } else {
+                val qw = match.groups["qword"]?.value?.lowercase(Locale.ROOT) ?: continue
+                TriggerDictionary.wordNumbers[qw] ?: continue
+            }
+            val multKey = match.groups["mult"]?.value?.lowercase(Locale.ROOT) ?: continue
+            val mult = TriggerDictionary.amountMultiplierWords[multKey] ?: continue
+            candidates.add(
+                AmountCandidate(
+                    value = qty * mult,
+                    currencyCode = null,
+                    score = 70,
                     startIndex = match.range.first
                 )
             )

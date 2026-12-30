@@ -362,6 +362,7 @@ class MainActivity : AppCompatActivity() {
                                                     entryInput = dockState.entryInput,
                                                     onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
                                                     onSavePreviewClick = { viewModel.savePreviewEntry() },
+                                                    onDiscardPreviewClick = { viewModel.clearEntryInput() },
                                                     onEditTransaction = { viewModel.openEditTransactionDialog(it) },
                                                     onDeleteTransaction = { viewModel.deleteTransaction(it) },
                                                     onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
@@ -477,8 +478,12 @@ class MainActivity : AppCompatActivity() {
                                         draft = draft,
                                         categories = shell.categories,
                                         onSave = { viewModel.saveEditedDraft(it) },
-                                        onDelete = existingTx?.let { tx ->
-                                            { viewModel.deleteTransaction(tx) }
+                                        onDelete = {
+                                            if (existingTx != null) {
+                                                viewModel.deleteTransaction(existingTx)
+                                            } else {
+                                                viewModel.discardEditingDraft()
+                                            }
                                         },
                                         onDismiss = { viewModel.dismissEditDraft() }
                                     )

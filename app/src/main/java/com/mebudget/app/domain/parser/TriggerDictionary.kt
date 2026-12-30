@@ -61,6 +61,7 @@ object TriggerDictionary {
 
     val currencyAliases: Map<String, String> = mapOf(
         "usd" to "USD", "dollar" to "USD", "dollars" to "USD", "$" to "USD",
+        "buck" to "USD", "bucks" to "USD",
         "eur" to "EUR", "euro" to "EUR", "euros" to "EUR", "€" to "EUR",
         "gbp" to "GBP", "pound" to "GBP", "pounds" to "GBP", "£" to "GBP",
         "pkr" to "PKR", "rs" to "PKR", "rupee" to "PKR", "rupees" to "PKR",
@@ -71,17 +72,46 @@ object TriggerDictionary {
         "jpy" to "JPY", "yen" to "JPY"
     )
 
+    val usdCoinUnits: Map<String, Double> = mapOf(
+        "¢" to 0.01, "cent" to 0.01, "cents" to 0.01, "penny" to 0.01, "pennies" to 0.01,
+        "nickel" to 0.05, "nickels" to 0.05,
+        "dime" to 0.10, "dimes" to 0.10,
+        "quarter" to 0.25, "quarters" to 0.25
+    )
+
+    val amountMultiplierWords: Map<String, Double> = mapOf(
+        "k" to 1_000.0, "grand" to 1_000.0, "thousand" to 1_000.0, "thousands" to 1_000.0,
+        "m" to 1_000_000.0, "mil" to 1_000_000.0, "million" to 1_000_000.0, "millions" to 1_000_000.0,
+        "b" to 1_000_000_000.0, "billion" to 1_000_000_000.0,
+        "lakh" to 100_000.0, "lakhs" to 100_000.0, "lac" to 100_000.0, "lacs" to 100_000.0,
+        "crore" to 10_000_000.0, "crores" to 10_000_000.0
+    )
+
+    val wordNumbers: Map<String, Double> = mapOf(
+        "a" to 1.0, "an" to 1.0, "one" to 1.0, "two" to 2.0, "three" to 3.0,
+        "four" to 4.0, "five" to 5.0, "six" to 6.0, "seven" to 7.0, "eight" to 8.0,
+        "nine" to 9.0, "ten" to 10.0, "twenty" to 20.0, "twenty-five" to 25.0,
+        "fifty" to 50.0, "seventy-five" to 75.0, "half" to 0.5
+    )
+
     val spokenCurrencyWords: Set<String> = currencyAliases.keys
         .filterNot { it == "$" || it == "€" || it == "£" }
-        .toSet() + setOf("ڈالر", "روپے", "روپیہ", "ریال", "درہم", "دولار", "يورو", "جنيه")
+        .toSet() + setOf(
+        "cent", "cents", "quarter", "quarters", "dime", "dimes",
+        "nickel", "nickels", "penny", "pennies", "buck", "bucks",
+        "ڈالر", "روپے", "روپیہ", "ریال", "درہم", "دولار", "يورو", "جنيه"
+    )
 
     val personStopWords: Set<String> = setOf(
         "to", "for", "from", "the", "a", "an", "my", "on", "at", "in",
         "of", "and", "with", "by", "ko", "ne", "ka", "ki", "ke", "se",
-        "today", "yesterday", "tomorrow", "money", "cash", "bucks", "friend",
+        "today", "yesterday", "tomorrow", "money", "cash", "bucks", "buck", "friend",
         "took", "take", "taken", "give", "gave", "back", "return", "repay",
         "returning", "payback", "liya", "liye", "diya", "diye", "lena", "dena",
-        "borrowed", "borrow", "loan", "loans", "loaning"
+        "borrowed", "borrow", "loan", "loans", "loaning",
+        "grand", "thousand", "million", "mil", "lakh", "lac", "crore",
+        "cent", "cents", "quarter", "quarters", "dime", "dimes",
+        "nickel", "nickels", "penny", "pennies"
     )
 
     val priceCueWords: Set<String> = setOf(
@@ -94,7 +124,8 @@ object TriggerDictionary {
     val nonPriceUnitWords: Set<String> = setOf(
         "kg", "kgs", "g", "gm", "gram", "grams", "mg",
         "l", "ltr", "ltrs", "liter", "liters", "litre", "litres", "ml",
-        "km", "kms", "m", "cm", "ft", "oz", "lb", "lbs", "gb", "mb",
+        "km", "kms", "cm", "mm", "ft", "oz", "lb", "lbs", "gb", "mb",
+        "meter", "meters", "metre", "metres",
         "am", "pm", "hr", "hrs", "hour", "hours", "min", "mins", "minute", "minutes",
         "sec", "day", "days", "week", "weeks", "month", "months",
         "x", "pc", "pcs", "piece", "pieces", "pack", "packs", "box", "boxes",

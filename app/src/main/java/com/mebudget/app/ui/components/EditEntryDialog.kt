@@ -255,9 +255,11 @@ fun EditEntryDialog(
                     )
                 }
 
-                if (isEditingExisting && onDelete != null) {
+                if (onDelete != null) {
                     TextButton(
-                        onClick = { showDeleteConfirm = true },
+                        onClick = {
+                            if (isEditingExisting) showDeleteConfirm = true else onDelete()
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
