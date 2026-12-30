@@ -7,10 +7,10 @@ package com.mebudget.app.util
 object AppLinks {
     const val GITHUB_REPO_URL = "https://github.com/raeyyanhabib/meBudget"
 
-    /** Replace this URL once the standalone privacy-policy/index.html is live on Vercel. */
-    const val PRIVACY_POLICY_WEB_URL = "https://mebudget-privacy.vercel.app"
+    /** Live standalone privacy policy hosted on Vercel. */
+    const val PRIVACY_POLICY_WEB_URL = "https://mebudget-privacypolicy.vercel.app/"
 
-    const val SUGGESTIONS_EMAIL = "raeyyanhabib12@gmail.com"
+    const val SUGGESTIONS_EMAIL = "Zilevointeractives@gmail.com"
     const val SUGGESTIONS_MAILTO =
         "mailto:$SUGGESTIONS_EMAIL?subject=meBudget%20Suggestions"
 }

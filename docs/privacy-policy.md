@@ -4,7 +4,7 @@
 **Last Updated:** December 30, 2026  
 **Application:** meBudget (`com.mebudget.app`)  
 **Developer:** Raeyyan  
-**Contact Email:** [raeyyanhabib12@gmail.com](mailto:raeyyanhabib12@gmail.com)  
+**Contact Email:** [Zilevointeractives@gmail.com](mailto:Zilevointeractives@gmail.com)  
 **Source Code:** [github.com/raeyyanhabib/meBudget](https://github.com/raeyyanhabib/meBudget)
 
 ---
@@ -109,5 +109,5 @@ If this Privacy Policy is updated in a future release (for example, if app capab
 If you have any questions or concerns about this Privacy Policy or meBudget, please contact:
 
 - **Developer:** Raeyyan  
-- **Email:** [raeyyanhabib12@gmail.com](mailto:raeyyanhabib12@gmail.com)  
+- **Email:** [Zilevointeractives@gmail.com](mailto:Zilevointeractives@gmail.com)  
 - **GitHub:** [https://github.com/raeyyanhabib/meBudget](https://github.com/raeyyanhabib/meBudget)

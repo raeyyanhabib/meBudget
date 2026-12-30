@@ -138,7 +138,7 @@ flowchart TD
 ### Utilities (`app/src/main/java/com/mebudget/app/util/`)
 | File | Role | Connections |
 | :--- | :--- | :--- |
-| `AppLinks.kt` | Central URL constants for the GitHub repo, live web Privacy Policy (`PRIVACY_POLICY_WEB_URL`), and suggestions email (`raeyyanhabib12@gmail.com`). | Used by `PrivacyAboutScreen`. |
+| `AppLinks.kt` | Central URL constants for the GitHub repo, live web Privacy Policy (`https://mebudget-privacypolicy.vercel.app/`), and suggestions email (`Zilevointeractives@gmail.com`). | Used by `PrivacyAboutScreen`. |
 | `AppLogger.kt` | Privacy-safe local Logcat logger (logs event names and non-sensitive metadata only, never amounts/notes). | Used across activities, ViewModel, voice manager, and lock receiver. |
 
 ### UI State, ViewModel & Formatting (`app/src/main/java/com/mebudget/app/ui/`)

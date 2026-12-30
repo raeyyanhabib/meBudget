@@ -102,7 +102,7 @@ android {
 * **Import / Restore:** Users can send the `.csv` to another phone (Quick Share, Bluetooth, etc.) and open it inside **meBudget**. The importer validates headers, un-escapes neutralized cells, creates any missing categories, deduplicates identical entries (`timestamp + amount + rawText`), and restores the data into Room.
 
 ### 3.8 Optional Built-In App Lock, Themes & Privacy Page
-* **Single-Page Settings:** Important budget, biometric lock, and CSV backup actions sit at the top; compact **Appearance** (`System` / `Light` Coffee Paper / `Dark` Espresso), **Display language**, **Voice language**, and **Autocorrect** controls sit below, followed by a single **Privacy, source & feedback** row opening the in-app **Privacy & About** page (GitHub link, live web Privacy Policy link, suggestions email `raeyyanhabib12@gmail.com`, and full offline privacy summary).
+* **Single-Page Settings:** Important budget, biometric lock, and CSV backup actions sit at the top; compact **Appearance** (`System` / `Light` Coffee Paper / `Dark` Espresso), **Display language**, **Voice language**, and **Autocorrect** controls sit below, followed by a single **Privacy, source & feedback** row opening the in-app **Privacy & About** page (GitHub link, live web Privacy Policy link, suggestions email `Zilevointeractives@gmail.com`, and full offline privacy summary).
 * **Mechanism:** Uses Android's native `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (OFF by default). Once unlocked, the session remains unlocked across app switches until the phone screen turns off (`ACTION_SCREEN_OFF`) or the device reboots (`BOOT_COUNT`). The Quick Log home-screen widget is write-only and intentionally bypasses App Lock without revealing any saved data.
 
 ---
