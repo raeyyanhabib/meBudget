@@ -92,6 +92,46 @@ object MeBudgetIcons {
         }
     }
 
+    val Calendar: ImageVector by lazy {
+        strokeIcon("Calendar") {
+            sPath {
+                moveTo(3.5f, 6f); lineTo(20.5f, 6f); lineTo(20.5f, 20f); lineTo(3.5f, 20f); close()
+                moveTo(3.5f, 10.5f); lineTo(20.5f, 10.5f)
+                moveTo(8f, 3.5f); lineTo(8f, 7f)
+                moveTo(16f, 3.5f); lineTo(16f, 7f)
+            }
+        }
+    }
+
+    val Contrast: ImageVector by lazy {
+        strokeIcon("Contrast") {
+            sPath {
+                moveTo(12f, 3.5f); curveTo(16.7f, 3.5f, 20.5f, 7.3f, 20.5f, 12f)
+                curveTo(20.5f, 16.7f, 16.7f, 20.5f, 12f, 20.5f)
+                curveTo(7.3f, 20.5f, 3.5f, 16.7f, 3.5f, 12f)
+                curveTo(3.5f, 7.3f, 7.3f, 3.5f, 12f, 3.5f); close()
+                moveTo(12f, 3.5f); lineTo(12f, 20.5f)
+                moveTo(12f, 8f); lineTo(16.5f, 8f)
+                moveTo(12f, 12f); lineTo(19f, 12f)
+                moveTo(12f, 16f); lineTo(16.5f, 16f)
+            }
+        }
+    }
+
+    val Globe: ImageVector by lazy {
+        strokeIcon("Globe") {
+            sPath {
+                moveTo(12f, 3.5f); curveTo(16.7f, 3.5f, 20.5f, 7.3f, 20.5f, 12f)
+                curveTo(20.5f, 16.7f, 16.7f, 20.5f, 12f, 20.5f)
+                curveTo(7.3f, 20.5f, 3.5f, 16.7f, 3.5f, 12f)
+                curveTo(3.5f, 7.3f, 7.3f, 3.5f, 12f, 3.5f); close()
+                moveTo(3.8f, 12f); lineTo(20.2f, 12f)
+                moveTo(12f, 3.5f); curveTo(8.8f, 7f, 8.8f, 17f, 12f, 20.5f)
+                moveTo(12f, 3.5f); curveTo(15.2f, 7f, 15.2f, 17f, 12f, 20.5f)
+            }
+        }
+    }
+
     val EditNote: ImageVector by lazy {
         strokeIcon("EditNote") {
             sPath {

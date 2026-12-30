@@ -25,7 +25,6 @@
     <string name="set_rate">Définir le taux</string>
     <string name="section_budget_cycle">Budget et cycle</string>
     <string name="section_language_input">Langue et saisie</string>
-    <string name="section_privacy_security">Confidentialité et sécurité</string>
     <string name="section_local_backup">Sauvegarde locale</string>
     <string name="default_currency">Devise par défaut</string>
     <string name="reset_day">Jour de réinitialisation</string>
@@ -35,7 +34,6 @@
     <string name="voice_language">Langue vocale</string>
     <string name="autocorrect_keywords">Correction automatique</string>
     <string name="biometric_lock">Verrouillage biométrique</string>
-    <string name="biometric_lock_subtitle">Empreinte ou code PIN</string>
     <string name="export_csv">Exporter CSV</string>
     <string name="import_csv">Importer CSV</string>
     <string name="recently_deleted">Supprimés récemment</string>

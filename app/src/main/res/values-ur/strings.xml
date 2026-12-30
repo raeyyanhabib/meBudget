@@ -25,7 +25,6 @@
     <string name="set_rate">ریٹ مقرر کریں</string>
     <string name="section_budget_cycle">بجٹ اور دورانیہ</string>
     <string name="section_language_input">زبان اور ان پٹ</string>
-    <string name="section_privacy_security">رازداری اور سیکیورٹی</string>
     <string name="section_local_backup">مقامی بیک اپ</string>
     <string name="default_currency">بنیادی کرنسی</string>
     <string name="reset_day">ری سیٹ دن</string>
@@ -35,7 +34,6 @@
     <string name="voice_language">آواز کی زبان</string>
     <string name="autocorrect_keywords">خودکار اصلاح</string>
     <string name="biometric_lock">بائیومیٹرک لاک</string>
-    <string name="biometric_lock_subtitle">فنگر پرنٹ یا ڈیوائس پن</string>
     <string name="export_csv">CSV ایکسپورٹ</string>
     <string name="import_csv">CSV امپورٹ</string>
     <string name="recently_deleted">حالیہ حذف شدہ</string>

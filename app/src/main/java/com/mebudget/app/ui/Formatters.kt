@@ -9,9 +9,25 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class LanguageOption(val tag: String, val label: String)
+data class CurrencyOption(val code: String, val name: String)
 
 object MeBudgetOptions {
-    val currencies: List<String> = listOf("PKR", "USD", "EUR", "GBP", "AED", "SAR")
+    val currencyOptions: List<CurrencyOption> = listOf(
+        CurrencyOption("PKR", "Pakistani Rupee"),
+        CurrencyOption("USD", "US Dollar"),
+        CurrencyOption("EUR", "Euro"),
+        CurrencyOption("GBP", "British Pound"),
+        CurrencyOption("AED", "UAE Dirham"),
+        CurrencyOption("SAR", "Saudi Riyal"),
+        CurrencyOption("CAD", "Canadian Dollar"),
+        CurrencyOption("AUD", "Australian Dollar"),
+        CurrencyOption("INR", "Indian Rupee"),
+        CurrencyOption("TRY", "Turkish Lira"),
+        CurrencyOption("MYR", "Malaysian Ringgit"),
+        CurrencyOption("JPY", "Japanese Yen")
+    )
+
+    val currencies: List<String> = currencyOptions.map { it.code }
 
     val uiLanguages: List<LanguageOption> = listOf(
         LanguageOption("en-US", "English (US)"),
@@ -40,11 +56,17 @@ object MeBudgetOptions {
         AppThemeMode.DARK.name to "Dark (Espresso)"
     )
 
-    fun themeModeLabelFor(mode: AppThemeMode): String =
-        themeModes.firstOrNull { it.first == mode.name }?.second ?: "System default"
+    fun themeShortLabelFor(mode: AppThemeMode): String = when (mode) {
+        AppThemeMode.SYSTEM -> "System"
+        AppThemeMode.LIGHT -> "Light"
+        AppThemeMode.DARK -> "Dark"
+    }
 
-    fun languageLabelFor(tag: String, options: List<LanguageOption>): String =
-        options.firstOrNull { it.tag == tag }?.label ?: tag
+    fun languageShortLabelFor(tag: String, options: List<LanguageOption>): String =
+        options.firstOrNull { it.tag == tag }
+            ?.label
+            ?.substringBefore(" (")
+            ?: tag
 }
 
 object Formatters {

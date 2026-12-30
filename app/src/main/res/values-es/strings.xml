@@ -25,7 +25,6 @@
     <string name="set_rate">Definir tipo</string>
     <string name="section_budget_cycle">Presupuesto y ciclo</string>
     <string name="section_language_input">Idioma y entrada</string>
-    <string name="section_privacy_security">Privacidad y seguridad</string>
     <string name="section_local_backup">Copia local</string>
     <string name="default_currency">Moneda predeterminada</string>
     <string name="reset_day">Día de reinicio</string>
@@ -35,7 +34,6 @@
     <string name="voice_language">Idioma de voz</string>
     <string name="autocorrect_keywords">Autocorregir palabras</string>
     <string name="biometric_lock">Bloqueo biométrico</string>
-    <string name="biometric_lock_subtitle">Huella o PIN del dispositivo</string>
     <string name="export_csv">Exportar CSV</string>
     <string name="import_csv">Importar CSV</string>
     <string name="recently_deleted">Eliminados recientemente</string>

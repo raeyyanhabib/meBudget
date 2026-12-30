@@ -25,7 +25,6 @@
     <string name="set_rate">Kurs festlegen</string>
     <string name="section_budget_cycle">Budget &amp; Zyklus</string>
     <string name="section_language_input">Sprache &amp; Eingabe</string>
-    <string name="section_privacy_security">Datenschutz &amp; Sicherheit</string>
     <string name="section_local_backup">Lokale Sicherung</string>
     <string name="default_currency">Standardwährung</string>
     <string name="reset_day">Starttag</string>
@@ -35,7 +34,6 @@
     <string name="voice_language">Spracheingabe</string>
     <string name="autocorrect_keywords">Schlüsselwörter korrigieren</string>
     <string name="biometric_lock">Biometrische Sperre</string>
-    <string name="biometric_lock_subtitle">Fingerabdruck oder Geräte-PIN</string>
     <string name="export_csv">CSV exportieren</string>
     <string name="import_csv">CSV importieren</string>
     <string name="recently_deleted">Zuletzt gelöscht</string>

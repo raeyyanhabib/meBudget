@@ -6,11 +6,14 @@ import android.speech.SpeechRecognizer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,10 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -35,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -48,14 +55,12 @@ import com.mebudget.app.ui.MeBudgetOptions
 import com.mebudget.app.ui.MeBudgetUiState
 import com.mebudget.app.ui.theme.MeBudgetIcons
 
-private enum class SettingsPicker { CURRENCY, RESET_DAY, THEME, UI_LANGUAGE, VOICE_LANGUAGE }
+private enum class SettingsPicker { CURRENCY, RESET_DAY }
 
 /**
- * Calm, decluttered 4-section Settings screen:
- * 1. Budget & cycle (currency, reset day, category budgets)
- * 2. Language & input (appearance, display language, voice language, autocorrect)
- * 3. Privacy & security (biometric lock)
- * 4. Local backup (recently deleted recovery + Export CSV / Import CSV)
+ * Single-page, non-scrollable Settings screen:
+ * - Top: Important budget, security & backup controls as dedicated full-width rows.
+ * - Bottom: Simpler UI & input preferences as compact icon + dropdown tiles.
  *
  * No "Offline" badge anywhere.
  */
@@ -83,170 +88,371 @@ fun SettingsScreen(
 
     var activePicker by remember { mutableStateOf<SettingsPicker?>(null) }
     var showRecentlyDeleted by remember { mutableStateOf(false) }
+
+    var themeMenuOpen by remember { mutableStateOf(false) }
+    var uiLangMenuOpen by remember { mutableStateOf(false) }
+    var voiceLangMenuOpen by remember { mutableStateOf(false) }
+
     val innerDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.nav_settings),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(bottom = 14.dp)
+        )
+
+        // 1. Important: Budget & Cycle
+        Text(
+            text = stringResource(R.string.section_budget_cycle),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 2.dp)
+        )
+        SettingsImportantRow(
+            icon = MeBudgetIcons.PieChart,
+            title = stringResource(R.string.category_budgets),
+            value = "${uiState.categories.size}",
+            onClick = onManageCategoriesClick
+        )
+        HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
+        SettingsImportantRow(
+            icon = MeBudgetIcons.Payments,
+            title = stringResource(R.string.default_currency),
+            value = settings.defaultCurrency,
+            onClick = { activePicker = SettingsPicker.CURRENCY }
+        )
+        HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
+        SettingsImportantRow(
+            icon = MeBudgetIcons.Calendar,
+            title = stringResource(R.string.reset_day),
+            value = Formatters.formatOrdinalDay(settings.cycleResetDay)
+                .removeSuffix(" of every month"),
+            onClick = { activePicker = SettingsPicker.RESET_DAY }
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 2. Important: Security & Local Backup
+        Text(
+            text = stringResource(R.string.section_local_backup),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 2.dp)
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .heightIn(min = 48.dp)
+                .clickable { onToggleAppLock(!settings.appLockEnabled) }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Icon(
+                imageVector = MeBudgetIcons.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
             Text(
-                text = stringResource(R.string.nav_settings),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                text = stringResource(R.string.biometric_lock),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Switch(
+                checked = settings.appLockEnabled,
+                onCheckedChange = onToggleAppLock,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainer,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                )
             )
         }
+        HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
+        SettingsImportantRow(
+            icon = MeBudgetIcons.Delete,
+            title = stringResource(R.string.recently_deleted),
+            value = if (uiState.recentlyDeletedTransactions.isEmpty()) {
+                "Empty"
+            } else {
+                "${uiState.recentlyDeletedTransactions.size} saved"
+            },
+            onClick = { showRecentlyDeleted = true }
+        )
 
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(26.dp)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. Budget & cycle
-            item(key = "section_budget_cycle") {
-                SettingsSection(title = stringResource(R.string.section_budget_cycle)) {
-                    SettingsActionRow(
-                        title = stringResource(R.string.default_currency),
-                        value = settings.defaultCurrency,
-                        onClick = { activePicker = SettingsPicker.CURRENCY }
-                    )
-                    HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
-                    SettingsActionRow(
-                        title = stringResource(R.string.reset_day),
-                        value = Formatters.formatOrdinalDay(settings.cycleResetDay)
-                            .removeSuffix(" of every month"),
-                        onClick = { activePicker = SettingsPicker.RESET_DAY }
-                    )
-                    HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
-                    SettingsActionRow(
-                        title = stringResource(R.string.category_budgets),
-                        value = "${uiState.categories.size}",
-                        onClick = onManageCategoriesClick
-                    )
-                }
+            Button(
+                onClick = onExportCsvClick,
+                shape = RoundedCornerShape(6.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
+                ),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 46.dp)
+            ) {
+                Icon(
+                    imageVector = MeBudgetIcons.Download,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .size(16.dp)
+                )
+                Text(
+                    text = stringResource(R.string.export_csv),
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
 
-            // 2. Language & input
-            item(key = "section_language_input") {
-                SettingsSection(title = stringResource(R.string.section_language_input)) {
-                    SettingsActionRow(
-                        title = stringResource(R.string.app_theme),
-                        value = MeBudgetOptions.themeModeLabelFor(settings.themeMode),
-                        onClick = { activePicker = SettingsPicker.THEME }
-                    )
-                    HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
-                    SettingsActionRow(
-                        title = stringResource(R.string.display_language),
-                        value = MeBudgetOptions.languageLabelFor(
-                            settings.uiLanguageTag,
-                            MeBudgetOptions.uiLanguages
-                        ),
-                        onClick = { activePicker = SettingsPicker.UI_LANGUAGE }
-                    )
-                    HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
-                    SettingsActionRow(
-                        title = stringResource(R.string.voice_language),
-                        value = MeBudgetOptions.languageLabelFor(
-                            settings.voiceLanguageTag,
-                            MeBudgetOptions.voiceLanguages
-                        ),
-                        helper = if (!onDeviceVoiceAvailable) "Download offline pack" else null,
-                        onClick = { activePicker = SettingsPicker.VOICE_LANGUAGE }
-                    )
-                    HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.autocorrect_keywords),
-                        checked = settings.autocorrectEnabled,
-                        onCheckedChange = onToggleAutocorrect
-                    )
-                }
+            OutlinedButton(
+                onClick = onImportCsvClick,
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 46.dp)
+            ) {
+                Icon(
+                    imageVector = MeBudgetIcons.Upload,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .size(16.dp)
+                )
+                Text(
+                    text = stringResource(R.string.import_csv),
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
+        }
 
-            // 3. Privacy & security
-            item(key = "section_privacy_security") {
-                SettingsSection(title = stringResource(R.string.section_privacy_security)) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.biometric_lock),
-                        subtitle = stringResource(R.string.biometric_lock_subtitle),
-                        checked = settings.appLockEnabled,
-                        onCheckedChange = onToggleAppLock
-                    )
-                }
-            }
+        Spacer(modifier = Modifier.height(18.dp))
 
-            // 4. Local backup & undo history
-            item(key = "section_local_backup") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SettingsSection(title = stringResource(R.string.section_local_backup)) {
-                        SettingsActionRow(
-                            title = stringResource(R.string.recently_deleted),
-                            value = if (uiState.recentlyDeletedTransactions.isEmpty()) {
-                                "Empty"
-                            } else {
-                                "${uiState.recentlyDeletedTransactions.size} saved"
-                            },
-                            onClick = { showRecentlyDeleted = true }
+        // 3. Simpler UI & Input Preferences (compact 2x2 icon + dropdown grid)
+        Text(
+            text = stringResource(R.string.section_language_input),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                CompactDropdownTile(
+                    icon = MeBudgetIcons.Contrast,
+                    label = stringResource(R.string.app_theme),
+                    value = MeBudgetOptions.themeShortLabelFor(settings.themeMode),
+                    onClick = { themeMenuOpen = true }
+                )
+                DropdownMenu(
+                    expanded = themeMenuOpen,
+                    onDismissRequest = { themeMenuOpen = false }
+                ) {
+                    MeBudgetOptions.themeModes.forEach { (raw, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            trailingIcon = if (settings.themeMode.name == raw) {
+                                {
+                                    Icon(
+                                        imageVector = MeBudgetIcons.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null,
+                            onClick = {
+                                AppThemeMode.entries.firstOrNull { it.name == raw }?.let(onSelectThemeMode)
+                                themeMenuOpen = false
+                            }
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = onExportCsvClick,
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = MeBudgetIcons.Download,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .padding(end = 6.dp)
-                                    .size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.export_csv),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+                }
+            }
 
-                        OutlinedButton(
-                            onClick = onImportCsvClick,
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = MeBudgetIcons.Upload,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .padding(end = 6.dp)
-                                    .size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.import_csv),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+            Box(modifier = Modifier.weight(1f)) {
+                CompactDropdownTile(
+                    icon = MeBudgetIcons.Globe,
+                    label = stringResource(R.string.display_language),
+                    value = MeBudgetOptions.languageShortLabelFor(
+                        settings.uiLanguageTag,
+                        MeBudgetOptions.uiLanguages
+                    ),
+                    onClick = { uiLangMenuOpen = true }
+                )
+                DropdownMenu(
+                    expanded = uiLangMenuOpen,
+                    onDismissRequest = { uiLangMenuOpen = false }
+                ) {
+                    MeBudgetOptions.uiLanguages.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            trailingIcon = if (settings.uiLanguageTag == option.tag) {
+                                {
+                                    Icon(
+                                        imageVector = MeBudgetIcons.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null,
+                            onClick = {
+                                onSelectUiLanguage(option.tag)
+                                uiLangMenuOpen = false
+                            }
+                        )
                     }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                CompactDropdownTile(
+                    icon = MeBudgetIcons.Mic,
+                    label = stringResource(R.string.voice_language),
+                    value = MeBudgetOptions.languageShortLabelFor(
+                        settings.voiceLanguageTag,
+                        MeBudgetOptions.voiceLanguages
+                    ),
+                    onClick = { voiceLangMenuOpen = true }
+                )
+                DropdownMenu(
+                    expanded = voiceLangMenuOpen,
+                    onDismissRequest = { voiceLangMenuOpen = false }
+                ) {
+                    MeBudgetOptions.voiceLanguages.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option.label) },
+                            trailingIcon = if (settings.voiceLanguageTag == option.tag) {
+                                {
+                                    Icon(
+                                        imageVector = MeBudgetIcons.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null,
+                            onClick = {
+                                onSelectVoiceLanguage(option.tag)
+                                voiceLangMenuOpen = false
+                            }
+                        )
+                    }
+                    if (!onDeviceVoiceAvailable) {
+                        HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "Voice settings",
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            onClick = {
+                                voiceLangMenuOpen = false
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = { onToggleAutocorrect(!settings.autocorrectEnabled) },
+                shape = RoundedCornerShape(8.dp),
+                color = if (settings.autocorrectEnabled) {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                } else {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (settings.autocorrectEnabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 56.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = MeBudgetIcons.Check,
+                            contentDescription = null,
+                            tint = if (settings.autocorrectEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.autocorrect_keywords),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = if (settings.autocorrectEnabled) "On" else "Off",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (settings.autocorrectEnabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
                 }
             }
         }
@@ -264,7 +470,7 @@ fun SettingsScreen(
         SettingsPicker.CURRENCY -> {
             SimpleListPickerDialog(
                 title = stringResource(R.string.default_currency),
-                items = MeBudgetOptions.currencies.map { it to it },
+                items = MeBudgetOptions.currencyOptions.map { it.code to "${it.code} — ${it.name}" },
                 selectedValue = settings.defaultCurrency,
                 onSelect = {
                     onSelectDefaultCurrency(it)
@@ -288,114 +494,42 @@ fun SettingsScreen(
             )
         }
 
-        SettingsPicker.THEME -> {
-            SimpleListPickerDialog(
-                title = stringResource(R.string.app_theme),
-                items = MeBudgetOptions.themeModes,
-                selectedValue = settings.themeMode.name,
-                onSelect = { raw ->
-                    AppThemeMode.entries.firstOrNull { it.name == raw }?.let(onSelectThemeMode)
-                    activePicker = null
-                },
-                onDismiss = { activePicker = null }
-            )
-        }
-
-        SettingsPicker.UI_LANGUAGE -> {
-            SimpleListPickerDialog(
-                title = stringResource(R.string.display_language),
-                items = MeBudgetOptions.uiLanguages.map { it.tag to it.label },
-                selectedValue = settings.uiLanguageTag,
-                onSelect = {
-                    onSelectUiLanguage(it)
-                    activePicker = null
-                },
-                onDismiss = { activePicker = null }
-            )
-        }
-
-        SettingsPicker.VOICE_LANGUAGE -> {
-            SimpleListPickerDialog(
-                title = stringResource(R.string.voice_language),
-                items = MeBudgetOptions.voiceLanguages.map { it.tag to it.label },
-                selectedValue = settings.voiceLanguageTag,
-                extraActionLabel = if (!onDeviceVoiceAvailable) "Open voice settings" else null,
-                onExtraAction = if (!onDeviceVoiceAvailable) {
-                    {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
-                onSelect = {
-                    onSelectVoiceLanguage(it)
-                    activePicker = null
-                },
-                onDismiss = { activePicker = null }
-            )
-        }
-
         null -> Unit
     }
 }
 
 @Composable
-private fun SettingsSection(
-    title: String,
-    content: @Composable () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-        Column(modifier = Modifier.fillMaxWidth()) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun SettingsActionRow(
+private fun SettingsImportantRow(
+    icon: ImageVector,
     title: String,
     value: String,
-    onClick: () -> Unit,
-    helper: String? = null
+    onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
-            .padding(vertical = 11.dp),
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (helper != null) {
-                Text(
-                    text = helper,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -416,46 +550,66 @@ private fun SettingsActionRow(
 }
 
 @Composable
-private fun SettingsSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    subtitle: String? = null
+private fun CompactDropdownTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    onClick: () -> Unit
 ) {
-    Row(
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = 56.dp)
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (subtitle != null) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
                 Text(
-                    text = subtitle,
+                    text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = MeBudgetIcons.ChevronDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainer,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant
-            )
-        )
     }
 }
 
@@ -580,9 +734,7 @@ private fun SimpleListPickerDialog(
     selectedValue: String,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
-    helperText: String? = null,
-    extraActionLabel: String? = null,
-    onExtraAction: (() -> Unit)? = null
+    helperText: String? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -650,16 +802,7 @@ private fun SimpleListPickerDialog(
                 }
             }
         },
-        confirmButton = {
-            if (extraActionLabel != null && onExtraAction != null) {
-                TextButton(onClick = onExtraAction) {
-                    Text(
-                        text = extraActionLabel,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        },
+        confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(

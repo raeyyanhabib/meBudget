@@ -35,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -60,6 +62,7 @@ import com.mebudget.app.data.local.TransactionEntity
 import com.mebudget.app.domain.parser.ParsedTransaction
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetUiState
+import com.mebudget.app.ui.SnackbarNotice
 import com.mebudget.app.ui.components.PreviewConfirmCard
 import com.mebudget.app.ui.components.SwipeableTransactionRow
 import com.mebudget.app.ui.components.VoiceBar
@@ -72,9 +75,12 @@ import com.mebudget.app.ui.theme.MeBudgetMonoStyles
  * - Shows Today's entries by default with an animated down-arrow to expand Yesterday,
  *   plus a "See all expenses" link inside the expanded section to browse/edit any past date.
  */
+private enum class BottomBarMode { INPUT, VOICE, NOTICE }
+
 @Composable
 fun HomeScreen(
     uiState: MeBudgetUiState,
+    isDarkTheme: Boolean,
     onEntryInputChange: (String) -> Unit,
     onStartVoiceClick: () -> Unit,
     onConfirmVoiceClick: () -> Unit,
@@ -83,6 +89,8 @@ fun HomeScreen(
     onSavePreviewClick: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
+    onUndoNoticeClick: () -> Unit,
+    onDismissNotice: () -> Unit,
     onOpenAllExpensesClick: () -> Unit,
     onSwitchToMidMonthCycle: (Int) -> Unit,
     onKeepFirstOfMonthCycle: () -> Unit,
@@ -395,7 +403,12 @@ fun HomeScreen(
             }
         }
 
-        // Pinned Quick Entry bar with smooth text <-> voice transition
+        // Pinned Quick Entry / Voice / Inverted Undo bar (no overlapping snackbars)
+        val barMode = when {
+            uiState.snackbarNotice != null -> BottomBarMode.NOTICE
+            uiState.isListening -> BottomBarMode.VOICE
+            else -> BottomBarMode.INPUT
+        }
         Surface(
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             modifier = Modifier.fillMaxWidth()
@@ -406,21 +419,31 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
                 AnimatedContent(
-                    targetState = uiState.isListening,
+                    targetState = barMode,
                     transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
                     label = "input_mode",
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 12.dp)
-                ) { listening ->
-                    if (listening) {
-                        VoiceBar(
+                ) { mode ->
+                    when (mode) {
+                        BottomBarMode.NOTICE -> {
+                            val notice = uiState.snackbarNotice
+                            if (notice != null) {
+                                InlineUndoNoticeBar(
+                                    notice = notice,
+                                    isDarkTheme = isDarkTheme,
+                                    onUndo = onUndoNoticeClick,
+                                    onDismiss = onDismissNotice
+                                )
+                            }
+                        }
+                        BottomBarMode.VOICE -> VoiceBar(
                             partialText = uiState.partialVoiceText,
                             onConfirm = onConfirmVoiceClick,
                             onCancel = onCancelVoiceClick
                         )
-                    } else {
-                        QuickEntryInputRow(
+                        BottomBarMode.INPUT -> QuickEntryInputRow(
                             value = uiState.entryInput,
                             onValueChange = onEntryInputChange,
                             onSubmit = onSavePreviewClick,
@@ -428,6 +451,75 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineUndoNoticeBar(
+    notice: SnackbarNotice,
+    isDarkTheme: Boolean,
+    onUndo: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    // Inverted contrast relative to the active app theme for unmistakable feedback
+    val containerColor = if (isDarkTheme) Color(0xFFF8F4EC) else Color(0xFF2B221C)
+    val borderColor = if (isDarkTheme) Color(0xFFE2D6C5) else Color(0xFF3E342D)
+    val textColor = if (isDarkTheme) Color(0xFF2E221B) else Color(0xFFFAF6F1)
+    val undoBgColor = if (isDarkTheme) Color(0xFF7C5A43) else Color(0xFFC8A98E)
+    val undoTextColor = if (isDarkTheme) Color(0xFFFCF9F4) else Color(0xFF1E1A17)
+
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = notice.message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (notice.undoLabel != null) {
+                Button(
+                    onClick = onUndo,
+                    shape = RoundedCornerShape(6.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = undoBgColor,
+                        contentColor = undoTextColor
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 40.dp)
+                ) {
+                    Text(
+                        text = notice.undoLabel,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    imageVector = MeBudgetIcons.Close,
+                    contentDescription = "Dismiss",
+                    tint = textColor.copy(alpha = 0.7f),
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
     }

@@ -78,6 +78,7 @@ import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetTheme
 import com.mebudget.app.util.AppLogger
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -191,17 +192,26 @@ class MainActivity : AppCompatActivity() {
                     isAppLockEnabled = uiState.settings.appLockEnabled
                 }
 
-                LaunchedEffect(uiState.snackbarNotice?.id) {
+                val handleNoticeInline = uiState.activeTab == AppTab.LOG &&
+                    !uiState.showTemplatesScreen &&
+                    !uiState.showAllExpensesScreen
+
+                LaunchedEffect(uiState.snackbarNotice?.id, handleNoticeInline) {
                     val notice = uiState.snackbarNotice ?: return@LaunchedEffect
-                    val result = snackbarHostState.showSnackbar(
-                        message = notice.message,
-                        actionLabel = notice.undoLabel,
-                        duration = SnackbarDuration.Short
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.undoLastAction()
-                    } else {
+                    if (handleNoticeInline) {
+                        delay(if (notice.undoLabel != null) 3_800L else 2_200L)
                         viewModel.clearMessage()
+                    } else {
+                        val result = snackbarHostState.showSnackbar(
+                            message = notice.message,
+                            actionLabel = notice.undoLabel,
+                            duration = SnackbarDuration.Short
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.undoLastAction()
+                        } else {
+                            viewModel.clearMessage()
+                        }
                     }
                 }
 
@@ -252,9 +262,21 @@ class MainActivity : AppCompatActivity() {
                                     SnackbarHost(hostState = snackbarHostState) { data ->
                                         Snackbar(
                                             snackbarData = data,
-                                            containerColor = Color(0xFF2B221C),
-                                            contentColor = Color(0xFFFAF6F1),
-                                            actionColor = Color(0xFFD2B49A),
+                                            containerColor = if (resolvedDarkTheme) {
+                                                Color(0xFFF8F4EC)
+                                            } else {
+                                                Color(0xFF2B221C)
+                                            },
+                                            contentColor = if (resolvedDarkTheme) {
+                                                Color(0xFF2E221B)
+                                            } else {
+                                                Color(0xFFFAF6F1)
+                                            },
+                                            actionColor = if (resolvedDarkTheme) {
+                                                Color(0xFF7C5A43)
+                                            } else {
+                                                Color(0xFFD2B49A)
+                                            },
                                             shape = RoundedCornerShape(8.dp)
                                         )
                                     }
@@ -297,6 +319,7 @@ class MainActivity : AppCompatActivity() {
                                         when (tab) {
                                             AppTab.LOG -> HomeScreen(
                                                 uiState = uiState,
+                                                isDarkTheme = resolvedDarkTheme,
                                                 onEntryInputChange = { viewModel.onEntryInputChange(it) },
                                                 onStartVoiceClick = { requestVoiceWithPermission() },
                                                 onConfirmVoiceClick = {
@@ -312,6 +335,8 @@ class MainActivity : AppCompatActivity() {
                                                 onSavePreviewClick = { viewModel.savePreviewEntry() },
                                                 onEditTransaction = { viewModel.openEditTransactionDialog(it) },
                                                 onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                                onUndoNoticeClick = { viewModel.undoLastAction() },
+                                                onDismissNotice = { viewModel.clearMessage() },
                                                 onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
                                                 onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
                                                 onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
