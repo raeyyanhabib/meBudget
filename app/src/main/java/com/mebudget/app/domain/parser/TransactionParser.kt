@@ -13,6 +13,7 @@ data class ParsedTransaction(
 )
 
 object TransactionParser {
+    private val whitespaceRegex = Regex("""\s+""")
     private val timeRegex = Regex("""\b\d{1,2}:\d{2}\b""")
     private val amountCandidateRegex = Regex(
         """(?i)(?<![a-z0-9])(?<prefix>[$€£]|rs\.?\s*)?(?<num>\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?<suffix>[a-z$€£]+)?"""
@@ -31,6 +32,18 @@ object TransactionParser {
         defaultCurrency: String,
         categories: List<CategoryEntity>,
         autocorrectEnabled: Boolean
+    ): ParsedTransaction = parse(
+        input = input,
+        defaultCurrency = defaultCurrency,
+        keywordIndex = CategoryKeywordIndex.from(categories),
+        autocorrectEnabled = autocorrectEnabled
+    )
+
+    fun parse(
+        input: String,
+        defaultCurrency: String,
+        keywordIndex: CategoryKeywordIndex,
+        autocorrectEnabled: Boolean
     ): ParsedTransaction {
         val cleanInput = input.trim()
         if (cleanInput.isEmpty()) {
@@ -43,7 +56,7 @@ object TransactionParser {
             )
         }
 
-        val words = cleanInput.split(Regex("""\s+""")).toMutableList()
+        val words = cleanInput.split(whitespaceRegex).toMutableList()
         val normalizedTokens = words.map { normalizeToken(it) }
 
         // 1. Smart amount + currency extraction (handles multiple numbers, units, times, & attached currency)
@@ -78,29 +91,29 @@ object TransactionParser {
             )
         }
 
-        // 5. Two-pass automatic categorization:
-        //    Pass 1: Exact keyword match across all categories (highest precision).
-        //    Pass 2: Fuzzy Levenshtein match for minor typos / speech mishearings.
+        // 5. Two-pass automatic categorization using precomputed keyword index.
         var matchedCategoryId: Int? = null
 
-        exactPass@ for (cat in categories) {
-            val keywords = splitKeywords(cat.keywords)
+        exactPass@ for (entry in keywordIndex.entries) {
+            val keywords = entry.keywords
             for (i in normalizedTokens.indices) {
                 val token = normalizedTokens[i]
                 if (token.isEmpty()) continue
-                for (kw in keywords) {
-                    if (token == kw) {
-                        matchedCategoryId = cat.id
-                        if (autocorrectEnabled) words[i] = kw
-                        break@exactPass
+                if (keywordIndex.exactKeywordToCategoryId[token] == entry.categoryId) {
+                    for (kw in keywords) {
+                        if (token == kw) {
+                            matchedCategoryId = entry.categoryId
+                            if (autocorrectEnabled) words[i] = kw
+                            break@exactPass
+                        }
                     }
                 }
             }
         }
 
         if (matchedCategoryId == null) {
-            fuzzyPass@ for (cat in categories) {
-                val keywords = splitKeywords(cat.keywords)
+            fuzzyPass@ for (entry in keywordIndex.entries) {
+                val keywords = entry.keywords
                 for (i in normalizedTokens.indices) {
                     val token = normalizedTokens[i]
                     if (token.isEmpty() || token.any { it.isDigit() }) continue
@@ -111,8 +124,8 @@ object TransactionParser {
                         continue
                     }
                     for (kw in keywords) {
-                        if (FuzzyMatcher.isFuzzyMatch(token, kw)) {
-                            matchedCategoryId = cat.id
+                        if (FuzzyMatcher.isFuzzyMatchNormalized(token, kw)) {
+                            matchedCategoryId = entry.categoryId
                             if (autocorrectEnabled) words[i] = kw
                             break@fuzzyPass
                         }
@@ -265,9 +278,4 @@ object TransactionParser {
 
     private fun normalizeToken(raw: String): String =
         raw.trim(*punctuationTrimChars).lowercase(Locale.ROOT)
-
-    private fun splitKeywords(rawKeywords: String): List<String> =
-        rawKeywords.split(",")
-            .map { it.trim().lowercase(Locale.ROOT) }
-            .filter { it.isNotEmpty() }
 }

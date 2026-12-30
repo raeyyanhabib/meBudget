@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,8 +62,10 @@ import com.mebudget.app.data.local.DeletedTransactionEntity
 import com.mebudget.app.data.prefs.AppThemeMode
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetOptions
-import com.mebudget.app.ui.MeBudgetUiState
+import com.mebudget.app.ui.state.SettingsUiState
 import com.mebudget.app.ui.theme.MeBudgetIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class SettingsPicker { CURRENCY, RESET_DAY }
 
@@ -75,7 +78,7 @@ private enum class SettingsPicker { CURRENCY, RESET_DAY }
  */
 @Composable
 fun SettingsScreen(
-    uiState: MeBudgetUiState,
+    settingsState: SettingsUiState,
     onSelectDefaultCurrency: (String) -> Unit,
     onSelectResetDay: (Int) -> Unit,
     onManageCategoriesClick: () -> Unit,
@@ -90,9 +93,12 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val settings = uiState.settings
-    val onDeviceVoiceAvailable = remember(context) {
-        SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    val settings = settingsState.settings
+    val onDeviceVoiceAvailable by produceState(initialValue = true, context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }
+                .getOrDefault(false)
+        }
     }
 
     var activePicker by remember { mutableStateOf<SettingsPicker?>(null) }
@@ -140,7 +146,7 @@ fun SettingsScreen(
         SettingsImportantRow(
             icon = MeBudgetIcons.PieChart,
             title = stringResource(R.string.category_budgets),
-            value = "${uiState.categories.size}",
+            value = "${settingsState.categoryCount}",
             onClick = onManageCategoriesClick
         )
         HorizontalDivider(thickness = 1.dp, color = innerDividerColor)
@@ -207,10 +213,10 @@ fun SettingsScreen(
         SettingsImportantRow(
             icon = MeBudgetIcons.Delete,
             title = stringResource(R.string.recently_deleted),
-            value = if (uiState.recentlyDeletedTransactions.isEmpty()) {
+            value = if (settingsState.recentlyDeletedTransactions.isEmpty()) {
                 "Empty"
             } else {
-                "${uiState.recentlyDeletedTransactions.size} saved"
+                "${settingsState.recentlyDeletedTransactions.size} saved"
             },
             onClick = { showRecentlyDeleted = true }
         )
@@ -518,7 +524,7 @@ fun SettingsScreen(
 
     if (showRecentlyDeleted) {
         RecentlyDeletedDialog(
-            items = uiState.recentlyDeletedTransactions,
+            items = settingsState.recentlyDeletedTransactions,
             onRestore = onRestoreDeletedTransaction,
             onDismiss = { showRecentlyDeleted = false }
         )

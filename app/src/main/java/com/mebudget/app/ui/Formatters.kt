@@ -7,6 +7,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 data class LanguageOption(val tag: String, val label: String)
 data class CurrencyOption(val code: String, val name: String)
@@ -70,11 +71,34 @@ object MeBudgetOptions {
 }
 
 object Formatters {
-    private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a")
-    private val dateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, h:mm a")
-    private val dayHeaderFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
-    private val dayHeaderWithYearFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
-    private val shortMonthFormatter = DateTimeFormatter.ofPattern("MMM")
+    private class LocaleDateFormatters(locale: Locale) {
+        val time: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", locale)
+        val dateTime: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", locale)
+        val dayHeader: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", locale)
+        val dayHeaderWithYear: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
+        val shortMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM", locale)
+    }
+
+    private val dateFormattersByLocale = ConcurrentHashMap<Locale, LocaleDateFormatters>()
+
+    private val wholeNumberFormat: ThreadLocal<NumberFormat> = ThreadLocal.withInitial {
+        NumberFormat.getNumberInstance(Locale.US).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 0
+        }
+    }
+
+    private val decimalNumberFormat: ThreadLocal<NumberFormat> = ThreadLocal.withInitial {
+        NumberFormat.getNumberInstance(Locale.US).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
+    }
+
+    private fun dateFormattersForCurrentLocale(): LocaleDateFormatters {
+        val locale = Locale.getDefault()
+        return dateFormattersByLocale.getOrPut(locale) { LocaleDateFormatters(locale) }
+    }
 
     fun formatMoney(
         amount: Double,
@@ -82,10 +106,8 @@ object Formatters {
         showPlus: Boolean = false
     ): String {
         val hasFraction = kotlin.math.abs(amount % 1.0) > 0.004
-        val nf = NumberFormat.getNumberInstance(Locale.US).apply {
-            minimumFractionDigits = if (hasFraction) 2 else 0
-            maximumFractionDigits = if (hasFraction) 2 else 0
-        }
+        val nf = (if (hasFraction) decimalNumberFormat.get() else wholeNumberFormat.get())
+            ?: NumberFormat.getNumberInstance(Locale.US)
         val formattedNumber = nf.format(kotlin.math.abs(amount))
         val prefix = when {
             amount < 0.0 -> "-"
@@ -96,10 +118,7 @@ object Formatters {
     }
 
     fun formatRate(rate: Double): String {
-        val nf = NumberFormat.getNumberInstance(Locale.US).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
-        }
+        val nf = decimalNumberFormat.get() ?: NumberFormat.getNumberInstance(Locale.US)
         return nf.format(rate)
     }
 
@@ -107,30 +126,30 @@ object Formatters {
         Instant.ofEpochMilli(epochMillis)
             .atZone(zoneId)
             .toLocalTime()
-            .format(timeFormatter.withLocale(Locale.getDefault()))
+            .format(dateFormattersForCurrentLocale().time)
 
     fun formatDateTime(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(epochMillis)
             .atZone(zoneId)
             .toLocalDateTime()
-            .format(dateTimeFormatter.withLocale(Locale.getDefault()))
+            .format(dateFormattersForCurrentLocale().dateTime)
 
     fun formatDayHeader(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
         val date = Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
         val today = LocalDate.now(zoneId)
-        val locale = Locale.getDefault()
+        val fmts = dateFormattersForCurrentLocale()
         return when {
             date == today -> "Today"
             date == today.minusDays(1) -> "Yesterday"
-            date.year == today.year -> date.format(dayHeaderFormatter.withLocale(locale))
-            else -> date.format(dayHeaderWithYearFormatter.withLocale(locale))
+            date.year == today.year -> date.format(fmts.dayHeader)
+            else -> date.format(fmts.dayHeaderWithYear)
         }
     }
 
     fun formatCycleShortLabel(cycleKey: String): String = runCatching {
         val parts = cycleKey.split("-")
         val date = LocalDate.of(parts[0].toInt(), parts[1].toInt(), 1)
-        date.format(shortMonthFormatter.withLocale(Locale.getDefault()))
+        date.format(dateFormattersForCurrentLocale().shortMonth)
     }.getOrDefault(cycleKey)
 
     fun formatOrdinalDay(day: Int): String {

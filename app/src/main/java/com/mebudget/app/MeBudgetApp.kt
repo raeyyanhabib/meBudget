@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.StrictMode
 import androidx.core.content.ContextCompat
 import com.mebudget.app.domain.security.AppLockManager
 import com.mebudget.app.util.AppLogger
@@ -23,6 +24,16 @@ class MeBudgetApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
+                    .detectDiskWrites()
+                    .detectCustomSlowCalls()
+                    .penaltyLog()
+                    .build()
+            )
+        }
         ContextCompat.registerReceiver(
             this,
             screenOffReceiver,

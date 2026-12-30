@@ -67,9 +67,8 @@ import com.mebudget.app.R
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.LoanEntity
 import com.mebudget.app.ui.BudgetSubTab
-import com.mebudget.app.ui.CategorySpendSummary
 import com.mebudget.app.ui.Formatters
-import com.mebudget.app.ui.MeBudgetUiState
+import com.mebudget.app.ui.state.BudgetUiState
 import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetMonoStyles
 import com.mebudget.app.ui.theme.parseHexColor
@@ -81,7 +80,7 @@ import com.mebudget.app.ui.theme.parseHexColor
  */
 @Composable
 fun SummaryScreen(
-    uiState: MeBudgetUiState,
+    uiState: BudgetUiState,
     onSelectBudgetSubTab: (BudgetSubTab) -> Unit,
     onSelectCycleKey: (String) -> Unit,
     onOpenExchangeRateDialog: (String) -> Unit,
@@ -93,7 +92,7 @@ fun SummaryScreen(
     onToggleLoanReturned: (LoanEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val defaultCurrency = uiState.settings.defaultCurrency
+    val defaultCurrency = uiState.defaultCurrency
     val isLoansTab = uiState.budgetSubTab == BudgetSubTab.LOANS
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -233,7 +232,7 @@ private fun SubTabButton(
 
 @Composable
 private fun ExpensesSubView(
-    uiState: MeBudgetUiState,
+    uiState: BudgetUiState,
     defaultCurrency: String,
     onSelectCycleKey: (String) -> Unit,
     onOpenExchangeRateDialog: (String) -> Unit,
@@ -473,27 +472,34 @@ private fun ExpensesSubView(
 
         // 2-column rectangular category cards (odd last card stretches full width at same height)
         item(key = "categories_section") {
-            val cardItems = buildList {
-                uiState.selectedCycleCategorySpends.forEach { summary ->
+            val cardItems = remember(
+                uiState.selectedCycleCategorySpends,
+                uiState.selectedCycleUncategorizedSpent,
+                onEditCategoryClick,
+                onOpenAllExpensesClick
+            ) {
+                buildList {
+                    uiState.selectedCycleCategorySpends.forEach { summary ->
+                        add(
+                            BudgetCardItem(
+                                name = summary.category.name,
+                                spent = summary.spentInDefaultCurrency,
+                                cap = summary.category.monthlyLimit,
+                                colorHex = summary.category.colorHex,
+                                onClick = { onEditCategoryClick(summary.category) }
+                            )
+                        )
+                    }
                     add(
                         BudgetCardItem(
-                            name = summary.category.name,
-                            spent = summary.spentInDefaultCurrency,
-                            cap = summary.category.monthlyLimit,
-                            colorHex = summary.category.colorHex,
-                            onClick = { onEditCategoryClick(summary.category) }
+                            name = "Uncategorized",
+                            spent = uiState.selectedCycleUncategorizedSpent,
+                            cap = null,
+                            colorHex = null,
+                            onClick = onOpenAllExpensesClick
                         )
                     )
                 }
-                add(
-                    BudgetCardItem(
-                        name = "Uncategorized",
-                        spent = uiState.selectedCycleUncategorizedSpent,
-                        cap = null,
-                        colorHex = null,
-                        onClick = onOpenAllExpensesClick
-                    )
-                )
             }
 
             val chevronRotation by animateFloatAsState(
@@ -606,7 +612,7 @@ private fun ExpensesSubView(
 
 @Composable
 private fun LoansSubView(
-    uiState: MeBudgetUiState,
+    uiState: BudgetUiState,
     defaultCurrency: String,
     onAddLoanClick: () -> Unit,
     onEditLoanClick: (LoanEntity) -> Unit,

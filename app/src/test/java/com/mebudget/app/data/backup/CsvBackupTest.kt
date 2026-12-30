@@ -1,7 +1,9 @@
 package com.mebudget.app.data.backup
 
+import com.mebudget.app.data.local.CategoryCurrencyTotal
 import com.mebudget.app.data.local.CategoryDao
 import com.mebudget.app.data.local.CategoryEntity
+import com.mebudget.app.data.local.CurrencyTypeTotal
 import com.mebudget.app.data.local.TransactionDao
 import com.mebudget.app.data.local.TransactionEntity
 import java.io.ByteArrayInputStream
@@ -47,6 +49,16 @@ class CsvBackupTest {
             MutableStateFlow(items.filter { it.timestamp in startMillis until endMillis })
         override fun observeAll(): Flow<List<TransactionEntity>> =
             MutableStateFlow(items.sortedByDescending { it.timestamp })
+        override fun observeCycleTotalsByCurrency(
+            startMillis: Long,
+            endMillis: Long
+        ): Flow<List<CurrencyTypeTotal>> = MutableStateFlow(emptyList())
+        override fun observeCategoryTotalsByCurrency(
+            startMillis: Long,
+            endMillis: Long
+        ): Flow<List<CategoryCurrencyTotal>> = MutableStateFlow(emptyList())
+        override fun observeHasTransactionsBefore(beforeMillis: Long): Flow<Boolean> =
+            MutableStateFlow(items.any { it.timestamp < beforeMillis })
         override suspend fun getAll(): List<TransactionEntity> = items.toList()
         override suspend fun existsDuplicate(timestamp: Long, amount: Double, rawText: String): Boolean =
             items.any { it.timestamp == timestamp && it.amount == amount && it.rawText == rawText }

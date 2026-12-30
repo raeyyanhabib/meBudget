@@ -19,6 +19,29 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
 
+    @Query(
+        "SELECT type, UPPER(currencyCode) AS currencyCode, SUM(amount) AS total " +
+            "FROM transactions WHERE timestamp >= :startMillis AND timestamp < :endMillis " +
+            "GROUP BY type, UPPER(currencyCode)"
+    )
+    fun observeCycleTotalsByCurrency(
+        startMillis: Long,
+        endMillis: Long
+    ): Flow<List<CurrencyTypeTotal>>
+
+    @Query(
+        "SELECT categoryId, UPPER(currencyCode) AS currencyCode, SUM(amount) AS total " +
+            "FROM transactions WHERE type = 'EXPENSE' AND timestamp >= :startMillis AND timestamp < :endMillis " +
+            "GROUP BY categoryId, UPPER(currencyCode)"
+    )
+    fun observeCategoryTotalsByCurrency(
+        startMillis: Long,
+        endMillis: Long
+    ): Flow<List<CategoryCurrencyTotal>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions WHERE timestamp < :beforeMillis)")
+    fun observeHasTransactionsBefore(beforeMillis: Long): Flow<Boolean>
+
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     suspend fun getAll(): List<TransactionEntity>
 

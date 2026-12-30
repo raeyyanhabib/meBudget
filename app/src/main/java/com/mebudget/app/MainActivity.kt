@@ -74,13 +74,15 @@ import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetTheme
 import com.mebudget.app.util.AppLogger
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Single-activity Compose host for meBudget.
- * Shows first-launch category onboarding once, then always opens on the minimal Log screen.
+ * Collects narrow [StateFlow]s at screen boundaries so typing never recomposes unrelated tabs.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -112,9 +114,7 @@ class MainActivity : AppCompatActivity() {
             return@registerForActivityResult
         }
         AppLogger.action("csv_export_uri_selected")
-        contentResolver.openOutputStream(uri)?.let { outputStream ->
-            viewModel.exportCsv(outputStream)
-        } ?: viewModel.showMessage("Could not open destination file.")
+        viewModel.exportCsv(contentResolver, uri)
     }
 
     private val importCsvLauncher = registerForActivityResult(
@@ -125,9 +125,7 @@ class MainActivity : AppCompatActivity() {
             return@registerForActivityResult
         }
         AppLogger.action("csv_import_uri_selected")
-        contentResolver.openInputStream(uri)?.let { inputStream ->
-            viewModel.importCsv(inputStream)
-        } ?: viewModel.showMessage("Could not read selected CSV file.")
+        viewModel.importCsv(contentResolver, uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,21 +149,24 @@ class MainActivity : AppCompatActivity() {
         )
 
         lifecycleScope.launch {
-            val initialSettings = (application as MeBudgetApp).container.settingsDataStore.settingsFlow.first()
-            isAppLockEnabled = initialSettings.appLockEnabled
-            if (isAppLockEnabled &&
-                !AppLockManager.isUnlockedForCurrentSession(this@MainActivity) &&
-                AppLockManager.canAuthenticate(this@MainActivity)
-            ) {
+            val (lockEnabled, unlocked, canAuth) = withContext(Dispatchers.IO) {
+                val initialSettings = (application as MeBudgetApp).container.settingsDataStore.settingsFlow.first()
+                val enabled = initialSettings.appLockEnabled
+                val sessionUnlocked = !enabled || AppLockManager.isUnlockedForCurrentSession(this@MainActivity)
+                val authAvailable = enabled && AppLockManager.canAuthenticate(this@MainActivity)
+                Triple(enabled, sessionUnlocked, authAvailable)
+            }
+            isAppLockEnabled = lockEnabled
+            if (lockEnabled && !unlocked && canAuth) {
                 appUnlocked = false
                 triggerBiometricUnlock()
             }
         }
 
         setContent {
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val shell by viewModel.shellState.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
-            val resolvedDarkTheme = when (uiState.settings.themeMode) {
+            val resolvedDarkTheme = when (shell.settings.themeMode) {
                 AppThemeMode.SYSTEM -> systemDark
                 AppThemeMode.LIGHT -> false
                 AppThemeMode.DARK -> true
@@ -186,33 +187,33 @@ class MainActivity : AppCompatActivity() {
             MeBudgetTheme(darkTheme = resolvedDarkTheme) {
                 val focusManager = LocalFocusManager.current
 
-                LaunchedEffect(uiState.settings.appLockEnabled) {
-                    isAppLockEnabled = uiState.settings.appLockEnabled
+                LaunchedEffect(shell.settings.appLockEnabled) {
+                    isAppLockEnabled = shell.settings.appLockEnabled
                 }
 
-                LaunchedEffect(uiState.snackbarNotice?.id) {
-                    val notice = uiState.snackbarNotice ?: return@LaunchedEffect
+                LaunchedEffect(shell.snackbarNotice?.id) {
+                    val notice = shell.snackbarNotice ?: return@LaunchedEffect
                     delay(if (notice.undoLabel != null) 3_800L else 2_200L)
                     viewModel.clearMessage()
                 }
 
                 BackHandler(
-                    enabled = appUnlocked && uiState.isReady && uiState.settings.onboardingComplete &&
-                        (uiState.showTemplatesScreen ||
-                            uiState.showAllExpensesScreen ||
-                            (uiState.activeTab == AppTab.BUDGET && uiState.budgetSubTab == BudgetSubTab.LOANS) ||
-                            uiState.activeTab != AppTab.LOG)
+                    enabled = appUnlocked && shell.isReady && shell.settings.onboardingComplete &&
+                        (shell.showTemplatesScreen ||
+                            shell.showAllExpensesScreen ||
+                            shell.activeTab != AppTab.LOG)
                 ) {
                     when {
-                        uiState.showTemplatesScreen -> {
+                        shell.showTemplatesScreen -> {
                             AppLogger.action("system_back_close_templates")
                             viewModel.closeTemplatesScreen()
                         }
-                        uiState.showAllExpensesScreen -> {
+                        shell.showAllExpensesScreen -> {
                             AppLogger.action("system_back_close_all_expenses")
                             viewModel.closeAllExpensesScreen()
                         }
-                        uiState.activeTab == AppTab.BUDGET && uiState.budgetSubTab == BudgetSubTab.LOANS -> {
+                        shell.activeTab == AppTab.BUDGET &&
+                            viewModel.budgetState.value.budgetSubTab == BudgetSubTab.LOANS -> {
                             AppLogger.action("system_back_loans_to_expenses")
                             viewModel.selectBudgetSubTab(BudgetSubTab.EXPENSES)
                         }
@@ -226,9 +227,9 @@ class MainActivity : AppCompatActivity() {
                 CoffeePaperBackground(isDark = resolvedDarkTheme) {
                     when {
                         !appUnlocked -> LockedScreen(onUnlockClick = { triggerBiometricUnlock() })
-                        !uiState.isReady -> BrandedLoadingScreen()
-                        !uiState.settings.onboardingComplete -> OnboardingScreen(
-                            initialCurrency = uiState.settings.defaultCurrency,
+                        !shell.isReady -> BrandedLoadingScreen()
+                        !shell.settings.onboardingComplete -> OnboardingScreen(
+                            initialCurrency = shell.settings.defaultCurrency,
                             onComplete = { seeds, customCategories, currency ->
                                 viewModel.completeOnboarding(seeds, customCategories, currency)
                             }
@@ -240,7 +241,8 @@ class MainActivity : AppCompatActivity() {
                                     .imePadding(),
                                 containerColor = Color.Transparent,
                                 bottomBar = {
-                                    val showBottomNav = !uiState.showTemplatesScreen && !uiState.showAllExpensesScreen
+                                    val showBottomNav = !shell.showTemplatesScreen && !shell.showAllExpensesScreen
+                                    val dockState by viewModel.entryDockState.collectAsStateWithLifecycle()
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -250,23 +252,23 @@ class MainActivity : AppCompatActivity() {
                                             )
                                     ) {
                                         QuickEntryDock(
-                                            entryInput = uiState.entryInput,
-                                            isListening = uiState.isListening,
-                                            partialVoiceText = uiState.partialVoiceText,
-                                            snackbarNotice = uiState.snackbarNotice,
+                                            entryInput = dockState.entryInput,
+                                            isListening = dockState.isListening,
+                                            partialVoiceText = dockState.partialVoiceText,
+                                            snackbarNotice = shell.snackbarNotice,
                                             isDarkTheme = resolvedDarkTheme,
                                             onInputFocused = {
-                                                if (uiState.activeTab != AppTab.LOG ||
-                                                    uiState.showTemplatesScreen ||
-                                                    uiState.showAllExpensesScreen
+                                                if (shell.activeTab != AppTab.LOG ||
+                                                    shell.showTemplatesScreen ||
+                                                    shell.showAllExpensesScreen
                                                 ) {
                                                     viewModel.selectTab(AppTab.LOG)
                                                 }
                                             },
                                             onEntryInputChange = { text ->
-                                                if (uiState.activeTab != AppTab.LOG ||
-                                                    uiState.showTemplatesScreen ||
-                                                    uiState.showAllExpensesScreen
+                                                if (shell.activeTab != AppTab.LOG ||
+                                                    shell.showTemplatesScreen ||
+                                                    shell.showAllExpensesScreen
                                                 ) {
                                                     viewModel.selectTab(AppTab.LOG)
                                                 }
@@ -274,9 +276,9 @@ class MainActivity : AppCompatActivity() {
                                             },
                                             onSubmit = { viewModel.savePreviewEntry() },
                                             onMicClick = {
-                                                if (uiState.activeTab != AppTab.LOG ||
-                                                    uiState.showTemplatesScreen ||
-                                                    uiState.showAllExpensesScreen
+                                                if (shell.activeTab != AppTab.LOG ||
+                                                    shell.showTemplatesScreen ||
+                                                    shell.showAllExpensesScreen
                                                 ) {
                                                     viewModel.selectTab(AppTab.LOG)
                                                 }
@@ -296,7 +298,7 @@ class MainActivity : AppCompatActivity() {
                                         )
                                         if (showBottomNav) {
                                             MeBudgetBottomBar(
-                                                activeTab = uiState.activeTab,
+                                                activeTab = shell.activeTab,
                                                 onTabSelected = { tab ->
                                                     if (tab != AppTab.LOG) focusManager.clearFocus()
                                                     viewModel.selectTab(tab)
@@ -308,19 +310,21 @@ class MainActivity : AppCompatActivity() {
                             ) { innerPadding ->
                                 val contentModifier = Modifier.padding(innerPadding)
 
-                                if (uiState.showTemplatesScreen) {
+                                if (shell.showTemplatesScreen) {
                                     TemplatesScreen(
-                                        categories = uiState.categories,
-                                        defaultCurrency = uiState.settings.defaultCurrency,
+                                        categories = shell.categories,
+                                        defaultCurrency = shell.settings.defaultCurrency,
                                         onBackClick = { viewModel.closeTemplatesScreen() },
                                         onAddClick = { viewModel.openAddBudgetDialog() },
                                         onEditClick = { viewModel.openEditCategoryDialog(it) },
                                         modifier = contentModifier
                                     )
-                                } else if (uiState.showAllExpensesScreen) {
+                                } else if (shell.showAllExpensesScreen) {
+                                    val allExpensesState by viewModel.allExpensesState.collectAsStateWithLifecycle()
                                     AllExpensesScreen(
-                                        transactions = uiState.allTransactions,
-                                        categoriesById = uiState.categoriesById,
+                                        allExpensesState = allExpensesState,
+                                        categoriesById = shell.categoriesById,
+                                        onSearchQueryChange = { viewModel.onAllExpensesSearchChange(it) },
                                         onBackClick = { viewModel.closeAllExpensesScreen() },
                                         onEditTransaction = { viewModel.openEditTransactionDialog(it) },
                                         onDeleteTransaction = { viewModel.deleteTransaction(it) },
@@ -328,86 +332,99 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 } else {
                                     Crossfade(
-                                        targetState = uiState.activeTab,
+                                        targetState = shell.activeTab,
                                         animationSpec = tween(180),
                                         label = "main_tab"
                                     ) { tab ->
                                         when (tab) {
-                                            AppTab.LOG -> HomeScreen(
-                                                uiState = uiState,
-                                                onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
-                                                onSavePreviewClick = { viewModel.savePreviewEntry() },
-                                                onEditTransaction = { viewModel.openEditTransactionDialog(it) },
-                                                onDeleteTransaction = { viewModel.deleteTransaction(it) },
-                                                onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
-                                                onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
-                                                onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
-                                                modifier = contentModifier
-                                            )
+                                            AppTab.LOG -> {
+                                                val homeState by viewModel.homeState.collectAsStateWithLifecycle()
+                                                val parsedPreview by viewModel.parsedPreview.collectAsStateWithLifecycle()
+                                                val dockState by viewModel.entryDockState.collectAsStateWithLifecycle()
+                                                HomeScreen(
+                                                    homeState = homeState,
+                                                    categoriesById = shell.categoriesById,
+                                                    parsedPreview = parsedPreview,
+                                                    entryInput = dockState.entryInput,
+                                                    onEditPreviewClick = { viewModel.openEditDraftFromPreview() },
+                                                    onSavePreviewClick = { viewModel.savePreviewEntry() },
+                                                    onEditTransaction = { viewModel.openEditTransactionDialog(it) },
+                                                    onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                                    onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
+                                                    onSwitchToMidMonthCycle = { viewModel.updateCycleResetDay(it) },
+                                                    onKeepFirstOfMonthCycle = { viewModel.keepFirstOfMonthCycle() },
+                                                    modifier = contentModifier
+                                                )
+                                            }
 
-                                            AppTab.BUDGET -> SummaryScreen(
-                                                uiState = uiState,
-                                                onSelectBudgetSubTab = { viewModel.selectBudgetSubTab(it) },
-                                                onSelectCycleKey = { viewModel.selectCycleKey(it) },
-                                                onOpenExchangeRateDialog = { viewModel.openExchangeRateDialog(it) },
-                                                onEditCategoryClick = { viewModel.openEditCategoryDialog(it) },
-                                                onManageTemplatesClick = { viewModel.openTemplatesScreen() },
-                                                onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
-                                                onAddLoanClick = { viewModel.openAddLoanDialog() },
-                                                onEditLoanClick = { viewModel.openEditLoanDialog(it) },
-                                                onToggleLoanReturned = { viewModel.toggleLoanReturned(it) },
-                                                modifier = contentModifier
-                                            )
+                                            AppTab.BUDGET -> {
+                                                val budgetState by viewModel.budgetState.collectAsStateWithLifecycle()
+                                                SummaryScreen(
+                                                    uiState = budgetState,
+                                                    onSelectBudgetSubTab = { viewModel.selectBudgetSubTab(it) },
+                                                    onSelectCycleKey = { viewModel.selectCycleKey(it) },
+                                                    onOpenExchangeRateDialog = { viewModel.openExchangeRateDialog(it) },
+                                                    onEditCategoryClick = { viewModel.openEditCategoryDialog(it) },
+                                                    onManageTemplatesClick = { viewModel.openTemplatesScreen() },
+                                                    onOpenAllExpensesClick = { viewModel.openAllExpensesScreen() },
+                                                    onAddLoanClick = { viewModel.openAddLoanDialog() },
+                                                    onEditLoanClick = { viewModel.openEditLoanDialog(it) },
+                                                    onToggleLoanReturned = { viewModel.toggleLoanReturned(it) },
+                                                    modifier = contentModifier
+                                                )
+                                            }
 
-                                            AppTab.SETTINGS -> SettingsScreen(
-                                                uiState = uiState,
-                                                onSelectDefaultCurrency = { viewModel.updateDefaultCurrency(it) },
-                                                onSelectResetDay = { viewModel.updateCycleResetDay(it) },
-                                                onManageCategoriesClick = { viewModel.openTemplatesScreen() },
-                                                onSelectUiLanguage = { tag ->
-                                                    viewModel.updateUiLanguage(tag)
-                                                    AppCompatDelegate.setApplicationLocales(
-                                                        LocaleListCompat.forLanguageTags(tag)
-                                                    )
-                                                },
-                                                onSelectVoiceLanguage = { viewModel.updateVoiceLanguage(it) },
-                                                onSelectThemeMode = { viewModel.updateThemeMode(it) },
-                                                onToggleAutocorrect = { viewModel.setAutocorrectEnabled(it) },
-                                                onToggleAppLock = { enabled ->
-                                                    if (enabled && !AppLockManager.canAuthenticate(this@MainActivity)) {
-                                                        AppLogger.warn("App lock toggle rejected: no biometric or screen lock configured")
-                                                        viewModel.showMessage("Set up fingerprint or screen lock in Android Settings first.")
-                                                    } else {
-                                                        isAppLockEnabled = enabled
-                                                        viewModel.setAppLockEnabled(enabled)
-                                                        if (enabled) {
-                                                            AppLockManager.markUnlocked(this@MainActivity)
+                                            AppTab.SETTINGS -> {
+                                                val settingsState by viewModel.settingsState.collectAsStateWithLifecycle()
+                                                SettingsScreen(
+                                                    settingsState = settingsState,
+                                                    onSelectDefaultCurrency = { viewModel.updateDefaultCurrency(it) },
+                                                    onSelectResetDay = { viewModel.updateCycleResetDay(it) },
+                                                    onManageCategoriesClick = { viewModel.openTemplatesScreen() },
+                                                    onSelectUiLanguage = { tag ->
+                                                        viewModel.updateUiLanguage(tag)
+                                                        AppCompatDelegate.setApplicationLocales(
+                                                            LocaleListCompat.forLanguageTags(tag)
+                                                        )
+                                                    },
+                                                    onSelectVoiceLanguage = { viewModel.updateVoiceLanguage(it) },
+                                                    onSelectThemeMode = { viewModel.updateThemeMode(it) },
+                                                    onToggleAutocorrect = { viewModel.setAutocorrectEnabled(it) },
+                                                    onToggleAppLock = { enabled ->
+                                                        if (enabled && !AppLockManager.canAuthenticate(this@MainActivity)) {
+                                                            AppLogger.warn("App lock toggle rejected: no biometric or screen lock configured")
+                                                            viewModel.showMessage("Set up fingerprint or screen lock in Android Settings first.")
                                                         } else {
-                                                            AppLockManager.clearUnlockedSession(this@MainActivity)
+                                                            isAppLockEnabled = enabled
+                                                            viewModel.setAppLockEnabled(enabled)
+                                                            if (enabled) {
+                                                                AppLockManager.markUnlocked(this@MainActivity)
+                                                            } else {
+                                                                AppLockManager.clearUnlockedSession(this@MainActivity)
+                                                            }
+                                                            appUnlocked = true
                                                         }
-                                                        appUnlocked = true
-                                                    }
-                                                },
-                                                onRestoreDeletedTransaction = { viewModel.restoreDeletedTransaction(it) },
-                                                onExportCsvClick = {
-                                                    AppLogger.action("csv_export_click")
-                                                    exportCsvLauncher.launch("meBudget-${LocalDate.now()}.csv")
-                                                },
-                                                onImportCsvClick = {
-                                                    AppLogger.action("csv_import_click")
-                                                    importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
-                                                },
-                                                modifier = contentModifier
-                                            )
+                                                    },
+                                                    onRestoreDeletedTransaction = { viewModel.restoreDeletedTransaction(it) },
+                                                    onExportCsvClick = {
+                                                        AppLogger.action("csv_export_click")
+                                                        exportCsvLauncher.launch("meBudget-${LocalDate.now()}.csv")
+                                                    },
+                                                    onImportCsvClick = {
+                                                        AppLogger.action("csv_import_click")
+                                                        importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "*/*"))
+                                                    },
+                                                    modifier = contentModifier
+                                                )
+                                            }
                                         }
                                     }
                                 }
 
-                                // Modals
-                                if (uiState.showAddBudgetDialog) {
+                                if (shell.showAddBudgetDialog) {
                                     AddEditCategoryDialog(
-                                        defaultCurrency = uiState.settings.defaultCurrency,
-                                        existing = uiState.editingCategory,
+                                        defaultCurrency = shell.settings.defaultCurrency,
+                                        existing = shell.editingCategory,
                                         onSave = { id, name, limit, keywords, colorHex ->
                                             viewModel.upsertCategory(id, name, limit, keywords, colorHex)
                                         },
@@ -416,10 +433,10 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 }
 
-                                if (uiState.showLoanDialog) {
+                                if (shell.showLoanDialog) {
                                     AddEditLoanDialog(
-                                        defaultCurrency = uiState.settings.defaultCurrency,
-                                        existing = uiState.editingLoan,
+                                        defaultCurrency = shell.settings.defaultCurrency,
+                                        existing = shell.editingLoan,
                                         onSave = { id, timestamp, isReturned, returnedAt, person, amount, currency, note ->
                                             viewModel.upsertLoan(
                                                 existingId = id,
@@ -437,11 +454,11 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 }
 
-                                uiState.editingDraft?.let { draft ->
+                                shell.editingDraft?.let { draft ->
                                     val existingTx = draft.existingTransaction
                                     EditEntryDialog(
                                         draft = draft,
-                                        categories = uiState.categories,
+                                        categories = shell.categories,
                                         onSave = { viewModel.saveEditedDraft(it) },
                                         onDelete = existingTx?.let { tx ->
                                             { viewModel.deleteTransaction(tx) }
@@ -450,11 +467,11 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 }
 
-                                uiState.exchangeRatePromptCurrency?.let { foreignCurrency ->
+                                shell.exchangeRatePromptCurrency?.let { foreignCurrency ->
                                     ExchangeRateDialog(
                                         fromCurrency = foreignCurrency,
-                                        defaultCurrency = uiState.settings.defaultCurrency,
-                                        initialRate = uiState.selectedCycleRates[foreignCurrency],
+                                        defaultCurrency = shell.settings.defaultCurrency,
+                                        initialRate = shell.selectedCycleRates[foreignCurrency],
                                         onConfirmRate = { rate ->
                                             viewModel.saveExchangeRate(foreignCurrency, rate)
                                         },
@@ -471,8 +488,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (isAppLockEnabled && AppLockManager.canAuthenticate(this)) {
-            if (!AppLockManager.isUnlockedForCurrentSession(this)) {
+        if (!isAppLockEnabled) return
+        lifecycleScope.launch {
+            val (canAuth, unlocked) = withContext(Dispatchers.IO) {
+                val auth = AppLockManager.canAuthenticate(this@MainActivity)
+                val ok = if (auth) AppLockManager.isUnlockedForCurrentSession(this@MainActivity) else true
+                auth to ok
+            }
+            if (canAuth && !unlocked) {
                 appUnlocked = false
                 triggerBiometricUnlock()
             } else {
@@ -482,7 +505,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        if (::voiceManager.isInitialized && viewModel.uiState.value.isListening) {
+        if (::voiceManager.isInitialized && viewModel.entryDockState.value.isListening) {
             AppLogger.action("voice_stopped_on_background")
             voiceManager.destroy()
             viewModel.setVoiceListening(false, "")
@@ -504,7 +527,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startVoiceCapture() {
-        val langTag = viewModel.uiState.value.settings.voiceLanguageTag
+        val langTag = viewModel.shellState.value.settings.voiceLanguageTag
         viewModel.setVoiceListening(true, "")
         voiceManager.startListening(langTag)
     }

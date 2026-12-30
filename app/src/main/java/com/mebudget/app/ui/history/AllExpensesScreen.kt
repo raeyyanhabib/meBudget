@@ -37,60 +37,27 @@ import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.TransactionEntity
-import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.components.SwipeableTransactionRow
+import com.mebudget.app.ui.state.AllExpensesUiState
 import com.mebudget.app.ui.theme.MeBudgetIcons
-import java.time.Instant
-import java.time.ZoneId
 
 /**
  * Full searchable, date-grouped transaction history screen.
- * Allows viewing, editing, and swipe-deleting expenses from any past day, week, or month.
+ * Filtering and date grouping are computed off-main inside [MeBudgetViewModel].
  */
 @Composable
 fun AllExpensesScreen(
-    transactions: List<TransactionEntity>,
+    allExpensesState: AllExpensesUiState,
     categoriesById: Map<Int, CategoryEntity>,
+    onSearchQueryChange: (String) -> Unit,
     onBackClick: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var searchQuery by remember { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
 
-    val filtered = remember(transactions, categoriesById, searchQuery) {
-        val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) {
-            transactions
-        } else {
-            transactions.filter { tx ->
-                val categoryName = tx.categoryId?.let { categoriesById[it]?.name }.orEmpty()
-                val typeLabel = if (tx.type == "ALLOWANCE") "allowance" else "expense"
-                val amountText = if (tx.amount % 1.0 == 0.0) {
-                    tx.amount.toLong().toString()
-                } else {
-                    tx.amount.toString()
-                }
-                tx.note.lowercase().contains(q) ||
-                    tx.rawText.lowercase().contains(q) ||
-                    categoryName.lowercase().contains(q) ||
-                    typeLabel.contains(q) ||
-                    amountText.contains(q) ||
-                    tx.currencyCode.lowercase().contains(q)
-            }
-        }
-    }
-
-    val groupedByDate = remember(filtered) {
-        val zoneId = ZoneId.systemDefault()
-        filtered.groupBy { tx ->
-            Instant.ofEpochMilli(tx.timestamp).atZone(zoneId).toLocalDate()
-        }.entries.sortedByDescending { it.key }
-    }
-
     Column(modifier = modifier.fillMaxSize()) {
-        // Header bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -117,10 +84,10 @@ fun AllExpensesScreen(
                     .padding(start = 4.dp)
             )
             Text(
-                text = when (filtered.size) {
+                text = when (allExpensesState.totalCount) {
                     0 -> "0 entries"
                     1 -> "1 entry"
-                    else -> "${filtered.size} entries"
+                    else -> "${allExpensesState.totalCount} entries"
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -128,7 +95,6 @@ fun AllExpensesScreen(
             )
         }
 
-        // Compact search field matching Quick Entry style
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -156,7 +122,7 @@ fun AllExpensesScreen(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    if (searchQuery.isEmpty()) {
+                    if (allExpensesState.searchQuery.isEmpty()) {
                         Text(
                             text = "Search note, category, or amount…",
                             style = MaterialTheme.typography.bodyMedium,
@@ -166,8 +132,8 @@ fun AllExpensesScreen(
                         )
                     }
                     BasicTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
+                        value = allExpensesState.searchQuery,
+                        onValueChange = onSearchQueryChange,
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface
@@ -178,9 +144,9 @@ fun AllExpensesScreen(
                             .onFocusChanged { searchFocused = it.isFocused }
                     )
                 }
-                if (searchQuery.isNotEmpty()) {
+                if (allExpensesState.searchQuery.isNotEmpty()) {
                     IconButton(
-                        onClick = { searchQuery = "" },
+                        onClick = { onSearchQueryChange("") },
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
@@ -194,7 +160,7 @@ fun AllExpensesScreen(
             }
         }
 
-        if (groupedByDate.isEmpty()) {
+        if (allExpensesState.groupedDays.isEmpty()) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -203,7 +169,7 @@ fun AllExpensesScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (searchQuery.isNotBlank()) {
+                    text = if (allExpensesState.searchQuery.isNotBlank()) {
                         "No matching entries."
                     } else {
                         "No entries logged yet."
@@ -220,8 +186,8 @@ fun AllExpensesScreen(
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)
             ) {
-                groupedByDate.forEach { (date, dayItems) ->
-                    item(key = "header_$date") {
+                allExpensesState.groupedDays.forEach { group ->
+                    item(key = "header_${group.dateEpochDay}") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -230,12 +196,16 @@ fun AllExpensesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = Formatters.formatDayHeader(dayItems.first().timestamp),
+                                text = group.headerLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = if (dayItems.size == 1) "1 entry" else "${dayItems.size} entries",
+                                text = if (group.transactions.size == 1) {
+                                    "1 entry"
+                                } else {
+                                    "${group.transactions.size} entries"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -246,7 +216,7 @@ fun AllExpensesScreen(
                         )
                     }
 
-                    items(dayItems, key = { it.id }) { tx ->
+                    items(group.transactions, key = { it.id }) { tx ->
                         SwipeableTransactionRow(
                             transaction = tx,
                             category = tx.categoryId?.let { categoriesById[it] },

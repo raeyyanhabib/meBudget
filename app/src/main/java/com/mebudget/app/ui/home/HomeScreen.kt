@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,23 +47,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
+import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.TransactionEntity
 import com.mebudget.app.domain.parser.ParsedTransaction
 import com.mebudget.app.ui.Formatters
-import com.mebudget.app.ui.MeBudgetUiState
 import com.mebudget.app.ui.components.PreviewConfirmCard
 import com.mebudget.app.ui.components.SwipeableTransactionRow
+import com.mebudget.app.ui.state.HomeUiState
 import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetMonoStyles
 
 /**
  * Default, minimal Quick Entry screen (Papery Off-White Coffee).
- * Quick Entry typing & voice controls are now mounted globally in [QuickEntryDock]
- * so they remain accessible from every screen.
+ * Uses keyed lazy rows for Today & Yesterday so large lists stay smooth.
  */
 @Composable
 fun HomeScreen(
-    uiState: MeBudgetUiState,
+    homeState: HomeUiState,
+    categoriesById: Map<Int, CategoryEntity>,
+    parsedPreview: ParsedTransaction?,
+    entryInput: String,
     onEditPreviewClick: () -> Unit,
     onSavePreviewClick: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
@@ -72,18 +76,16 @@ fun HomeScreen(
     onKeepFirstOfMonthCycle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Retain last non-null preview during exit animation so it shrinks cleanly.
     var lastPreview by remember { mutableStateOf<ParsedTransaction?>(null) }
     var lastRawInput by remember { mutableStateOf("") }
-    if (uiState.parsedPreview != null) {
-        lastPreview = uiState.parsedPreview
-        lastRawInput = uiState.entryInput.trim()
+    if (parsedPreview != null) {
+        lastPreview = parsedPreview
+        lastRawInput = entryInput.trim()
     }
 
     var yesterdayExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Minimal centered brand header
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -98,17 +100,18 @@ fun HomeScreen(
             )
         }
 
-        // Scrollable body
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp)
         ) {
-            // Minimal cycle balance header
             item(key = "cycle_balance") {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 20.dp)
+                ) {
                     Text(
                         text = stringResource(R.string.spent_this_cycle),
                         style = MaterialTheme.typography.bodyMedium,
@@ -116,14 +119,14 @@ fun HomeScreen(
                     )
                     Text(
                         text = Formatters.formatMoney(
-                            uiState.currentCycleSpent,
-                            uiState.settings.defaultCurrency
+                            homeState.currentCycleSpent,
+                            homeState.defaultCurrency
                         ),
                         style = MaterialTheme.typography.displayMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = 4.dp)
                     )
-                    if (uiState.currentCycleAllowances > 0.0) {
+                    if (homeState.currentCycleAllowances > 0.0) {
                         Row(
                             modifier = Modifier.padding(top = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -135,8 +138,8 @@ fun HomeScreen(
                             )
                             Text(
                                 text = Formatters.formatMoney(
-                                    uiState.currentCycleNetRemaining,
-                                    uiState.settings.defaultCurrency
+                                    homeState.currentCycleNetRemaining,
+                                    homeState.defaultCurrency
                                 ),
                                 style = MeBudgetMonoStyles.monoMedium,
                                 color = MaterialTheme.colorScheme.primary
@@ -148,7 +151,7 @@ fun HomeScreen(
                             )
                         }
                     }
-                    if (uiState.todayTransactions.isNotEmpty() || uiState.parsedPreview != null) {
+                    if (homeState.todayTransactions.isNotEmpty() || parsedPreview != null) {
                         HorizontalDivider(
                             modifier = Modifier.padding(top = 18.dp),
                             thickness = 1.dp,
@@ -156,17 +159,17 @@ fun HomeScreen(
                         )
                     }
                     AnimatedVisibility(
-                        visible = uiState.parsedPreview != null,
+                        visible = parsedPreview != null,
                         enter = fadeIn(tween(180)) + expandVertically(tween(200)),
                         exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
                     ) {
-                        val active = uiState.parsedPreview ?: lastPreview
+                        val active = parsedPreview ?: lastPreview
                         if (active != null) {
                             PreviewConfirmCard(
                                 parsed = active,
-                                categoryName = active.categoryId?.let { uiState.categoriesById[it]?.name },
-                                rawInput = if (uiState.parsedPreview != null) {
-                                    uiState.entryInput.trim()
+                                categoryName = active.categoryId?.let { categoriesById[it]?.name },
+                                rawInput = if (parsedPreview != null) {
+                                    entryInput.trim()
                                 } else {
                                     lastRawInput
                                 },
@@ -179,15 +182,16 @@ fun HomeScreen(
                 }
             }
 
-            // Optional mid-month onboarding cycle prompt
-            if (uiState.showMidMonthCyclePrompt) {
-                val launchDay = (uiState.settings.firstLaunchDayOfMonth ?: 1).coerceIn(1, 28)
+            if (homeState.showMidMonthCyclePrompt) {
+                val launchDay = (homeState.firstLaunchDayOfMonth ?: 1).coerceIn(1, 28)
                 item(key = "mid_month_prompt") {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 20.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -225,10 +229,11 @@ fun HomeScreen(
                 }
             }
 
-            // Today's entries section
             item(key = "today_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -238,10 +243,10 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = when (uiState.todayTransactions.size) {
+                        text = when (homeState.todayTransactions.size) {
                             0 -> "No entries"
                             1 -> "1 entry"
-                            else -> "${uiState.todayTransactions.size} entries"
+                            else -> "${homeState.todayTransactions.size} entries"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -249,7 +254,7 @@ fun HomeScreen(
                 }
             }
 
-            if (uiState.todayTransactions.isEmpty()) {
+            if (homeState.todayTransactions.isEmpty()) {
                 item(key = "today_empty") {
                     Text(
                         text = "Type or tap the mic below to log your first entry today.",
@@ -264,16 +269,100 @@ fun HomeScreen(
                     )
                 }
             } else {
-                item(key = "today_list") {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                itemsIndexed(
+                    items = homeState.todayTransactions,
+                    key = { _, tx -> "today_${tx.id}" }
+                ) { index, tx ->
+                    if (index == 0) {
                         HorizontalDivider(
                             thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
-                        uiState.todayTransactions.forEach { tx ->
+                    }
+                    SwipeableTransactionRow(
+                        transaction = tx,
+                        category = tx.categoryId?.let { categoriesById[it] },
+                        onClick = { onEditTransaction(tx) },
+                        onDelete = { onDeleteTransaction(tx) }
+                    )
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
+            }
+
+            if (homeState.hasPastTransactions) {
+                item(key = "past_expenses_toggle") {
+                    val yesterdayLabel = stringResource(R.string.yesterday)
+                    val toggleLabel = when {
+                        yesterdayExpanded -> "Hide ${yesterdayLabel.lowercase()}"
+                        homeState.yesterdayTransactions.isNotEmpty() ->
+                            "$yesterdayLabel (${homeState.yesterdayTransactions.size})"
+                        else -> "Previous entries"
+                    }
+
+                    AnimatedDownArrowButton(
+                        label = toggleLabel,
+                        expanded = yesterdayExpanded,
+                        onClick = { yesterdayExpanded = !yesterdayExpanded },
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
+                }
+
+                if (yesterdayExpanded) {
+                    item(key = "yesterday_header") {
+                        val yesterdayLabel = stringResource(R.string.yesterday)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = yesterdayLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = when (homeState.yesterdayTransactions.size) {
+                                    0 -> "No entries"
+                                    1 -> "1 entry"
+                                    else -> "${homeState.yesterdayTransactions.size} entries"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (homeState.yesterdayTransactions.isEmpty()) {
+                        item(key = "yesterday_empty") {
+                            Text(
+                                text = "No entries yesterday.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp)
+                            )
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = homeState.yesterdayTransactions,
+                            key = { _, tx -> "yest_${tx.id}" }
+                        ) { index, tx ->
+                            if (index == 0) {
+                                HorizontalDivider(
+                                    thickness = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
                             SwipeableTransactionRow(
                                 transaction = tx,
-                                category = tx.categoryId?.let { uiState.categoriesById[it] },
+                                category = tx.categoryId?.let { categoriesById[it] },
                                 onClick = { onEditTransaction(tx) },
                                 onDelete = { onDeleteTransaction(tx) }
                             )
@@ -283,98 +372,14 @@ fun HomeScreen(
                             )
                         }
                     }
-                }
-            }
 
-            // Animated scroll-down control for Yesterday & older expenses
-            if (uiState.hasPastTransactions) {
-                item(key = "past_expenses_toggle") {
-                    val yesterdayLabel = stringResource(R.string.yesterday)
-                    val toggleLabel = when {
-                        yesterdayExpanded -> "Hide ${yesterdayLabel.lowercase()}"
-                        uiState.yesterdayTransactions.isNotEmpty() ->
-                            "$yesterdayLabel (${uiState.yesterdayTransactions.size})"
-                        else -> "Previous entries"
-                    }
-
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    item(key = "see_all_expenses") {
                         AnimatedDownArrowButton(
-                            label = toggleLabel,
-                            expanded = yesterdayExpanded,
-                            onClick = { yesterdayExpanded = !yesterdayExpanded }
+                            label = "See all expenses",
+                            expanded = false,
+                            onClick = onOpenAllExpensesClick,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                         )
-
-                        AnimatedVisibility(
-                            visible = yesterdayExpanded,
-                            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                            exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = yesterdayLabel,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = when (uiState.yesterdayTransactions.size) {
-                                            0 -> "No entries"
-                                            1 -> "1 entry"
-                                            else -> "${uiState.yesterdayTransactions.size} entries"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-
-                                if (uiState.yesterdayTransactions.isEmpty()) {
-                                    Text(
-                                        text = "No entries yesterday.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 12.dp)
-                                    )
-                                } else {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        HorizontalDivider(
-                                            thickness = 1.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant
-                                        )
-                                        uiState.yesterdayTransactions.forEach { tx ->
-                                            SwipeableTransactionRow(
-                                                transaction = tx,
-                                                category = tx.categoryId?.let { uiState.categoriesById[it] },
-                                                onClick = { onEditTransaction(tx) },
-                                                onDelete = { onDeleteTransaction(tx) }
-                                            )
-                                            HorizontalDivider(
-                                                thickness = 1.dp,
-                                                color = MaterialTheme.colorScheme.outlineVariant
-                                            )
-                                        }
-                                    }
-                                }
-
-                                AnimatedDownArrowButton(
-                                    label = "See all expenses (${uiState.allTransactions.size})",
-                                    expanded = false,
-                                    onClick = onOpenAllExpensesClick,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -389,16 +394,20 @@ private fun AnimatedDownArrowButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bobOffset by rememberInfiniteTransition(label = "down_arrow_bob").animateFloat(
-        initialValue = 0f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "bob_offset"
-    )
-    val rotation by animateFloatAsState(
+    val bobOffsetState = if (!expanded) {
+        rememberInfiniteTransition(label = "down_arrow_bob").animateFloat(
+            initialValue = 0f,
+            targetValue = 4f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bob_offset"
+        )
+    } else {
+        null
+    }
+    val rotationState = animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = tween(200),
         label = "chevron_rotation"
@@ -427,8 +436,8 @@ private fun AnimatedDownArrowButton(
                 modifier = Modifier
                     .size(18.dp)
                     .graphicsLayer {
-                        translationY = if (expanded) 0f else bobOffset.dp.toPx()
-                        rotationZ = rotation
+                        translationY = bobOffsetState?.value?.dp?.toPx() ?: 0f
+                        rotationZ = rotationState.value
                     }
             )
         }
