@@ -384,6 +384,7 @@ class MainActivity : AppCompatActivity() {
                                                     onAddLoanClick = { viewModel.openAddLoanDialog() },
                                                     onEditLoanClick = { viewModel.openEditLoanDialog(it) },
                                                     onToggleLoanReturned = { viewModel.toggleLoanReturned(it) },
+                                                    onDismissLoanReminder = { viewModel.dismissLoanResetReminder() },
                                                     modifier = contentModifier
                                                 )
                                             }
@@ -452,7 +453,7 @@ class MainActivity : AppCompatActivity() {
                                     AddEditLoanDialog(
                                         defaultCurrency = shell.settings.defaultCurrency,
                                         existing = shell.editingLoan,
-                                        onSave = { id, timestamp, isReturned, returnedAt, person, amount, currency, note ->
+                                        onSave = { id, timestamp, isReturned, returnedAt, person, amount, currency, note, direction ->
                                             viewModel.upsertLoan(
                                                 existingId = id,
                                                 existingTimestamp = timestamp,
@@ -461,7 +462,8 @@ class MainActivity : AppCompatActivity() {
                                                 personName = person,
                                                 amount = amount,
                                                 currencyCode = currency,
-                                                note = note
+                                                note = note,
+                                                direction = direction
                                             )
                                         },
                                         onDelete = { viewModel.deleteLoan(it) },

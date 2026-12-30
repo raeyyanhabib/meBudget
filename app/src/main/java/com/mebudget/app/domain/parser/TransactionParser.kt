@@ -1,6 +1,7 @@
 package com.mebudget.app.domain.parser
 
 import com.mebudget.app.data.local.CategoryEntity
+import com.mebudget.app.data.local.LoanDirection
 import java.util.Locale
 
 data class ParsedTransaction(
@@ -9,7 +10,8 @@ data class ParsedTransaction(
     val currencyCode: String,
     val categoryId: Int?,
     val displayText: String,
-    val personName: String? = null
+    val personName: String? = null,
+    val loanDirection: String = LoanDirection.GIVEN
 )
 
 object TransactionParser {
@@ -18,7 +20,7 @@ object TransactionParser {
     private val amountCandidateRegex = Regex(
         """(?i)(?<![a-z0-9])(?<prefix>[$€£]|rs\.?\s*)?(?<num>\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?<suffix>[a-z$€£]+)?"""
     )
-    private val punctuationTrimChars = charArrayOf('.', ',', '!', '?', ';', ':')
+    private val punctuationTrimChars = charArrayOf('.', ',', '!', '?', ';', ':', '\'', '\u2019')
 
     private data class AmountCandidate(
         val value: Double,
@@ -69,8 +71,10 @@ object TransactionParser {
             }
             ?: defaultCurrency
 
-        // 3. Detect LOAN vs ALLOWANCE vs EXPENSE
-        val isLoan = normalizedTokens.any { it in TriggerDictionary.loanTriggerWords }
+        // 3. Detect LOAN vs ALLOWANCE vs EXPENSE (any word containing/starting with "loan" routes to Loans)
+        val isLoan = normalizedTokens.any {
+            it in TriggerDictionary.loanTriggerWords || it.startsWith("loan")
+        }
         val isAllowance = !isLoan && normalizedTokens.any { it in TriggerDictionary.allowanceTriggerWords }
         val type = when {
             isLoan -> "LOAN"
@@ -78,8 +82,10 @@ object TransactionParser {
             else -> "EXPENSE"
         }
 
-        // 4. For loans, extract person name instead of matching an expense category
+        // 4. For loans, detect direction (TAKEN vs GIVEN) and extract person name
         if (isLoan) {
+            val isTaken = normalizedTokens.any { it in TriggerDictionary.loanTakenCueWords }
+            val direction = if (isTaken) LoanDirection.TAKEN else LoanDirection.GIVEN
             val personName = extractPersonName(words, normalizedTokens)
             return ParsedTransaction(
                 type = "LOAN",
@@ -87,7 +93,8 @@ object TransactionParser {
                 currencyCode = detectedCurrency,
                 categoryId = null,
                 displayText = cleanInput,
-                personName = personName
+                personName = personName,
+                loanDirection = direction
             )
         }
 
@@ -229,7 +236,17 @@ object TransactionParser {
     }
 
     private fun extractPersonName(rawWords: List<String>, normalized: List<String>): String? {
-        // Pattern 1: "... to <Name>" (e.g., "loaned 2000 to Ali", "lent 500 to Hamza for lunch")
+        // Pattern 1: "... from <Name>" (e.g., "borrowed 2000 from Sara", "loan 500 from Ali")
+        val fromIndex = normalized.indexOf("from")
+        if (fromIndex >= 0 && fromIndex + 1 < rawWords.size) {
+            val candidate = rawWords[fromIndex + 1].trim(*punctuationTrimChars)
+            val norm = candidate.lowercase(Locale.ROOT)
+            if (isValidPersonCandidate(candidate, norm)) {
+                return formatPersonName(candidate)
+            }
+        }
+
+        // Pattern 2: "... to <Name>" (e.g., "loaned 2000 to Ali", "owe 600 to Bilal")
         val toIndex = normalized.indexOf("to")
         if (toIndex >= 0 && toIndex + 1 < rawWords.size) {
             val candidate = rawWords[toIndex + 1].trim(*punctuationTrimChars)
@@ -239,7 +256,17 @@ object TransactionParser {
             }
         }
 
-        // Pattern 2: "<Name> ko ..." (Roman Urdu, e.g., "Ali ko 1500 udhar")
+        // Pattern 3: "<Name> se ..." (Roman Urdu borrowed)
+        val seIndex = normalized.indexOf("se")
+        if (seIndex > 0) {
+            val candidate = rawWords[seIndex - 1].trim(*punctuationTrimChars)
+            val norm = candidate.lowercase(Locale.ROOT)
+            if (isValidPersonCandidate(candidate, norm)) {
+                return formatPersonName(candidate)
+            }
+        }
+
+        // Pattern 4: "<Name> ko ..." (Roman Urdu lent)
         val koIndex = normalized.indexOf("ko")
         if (koIndex > 0) {
             val candidate = rawWords[koIndex - 1].trim(*punctuationTrimChars)

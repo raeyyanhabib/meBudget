@@ -43,9 +43,20 @@ object TriggerDictionary {
     )
 
     val loanTriggerWords: Set<String> = setOf(
-        "loan", "loaned", "lent", "lend", "borrowed", "udhar", "udhaar",
-        "qarz", "qarza", "owed", "owes", "advance", "fronted", "prêt",
-        "verliehen", "prestado", "قرض", "ادھار"
+        "loan", "loans", "loaned", "loaning", "lend", "lent", "lending",
+        "borrow", "borrowed", "borrowing", "owe", "owed", "owes",
+        "udhar", "udhaar", "qarz", "qarza", "advance", "fronted",
+        "prêt", "verliehen", "prestado", "قرض", "ادھار"
+    )
+
+    val loanTakenCueWords: Set<String> = setOf(
+        "borrow", "borrowed", "borrowing", "owe", "owed", "owes",
+        "took", "take", "taken", "from", "return", "repay", "repaying",
+        "payback", "se", "liya", "liye", "lena"
+    )
+
+    val loanGivenCueWords: Set<String> = setOf(
+        "lent", "lend", "lending", "loaned", "diya", "diye", "dena"
     )
 
     val currencyAliases: Map<String, String> = mapOf(
@@ -60,12 +71,16 @@ object TriggerDictionary {
     val personStopWords: Set<String> = setOf(
         "to", "for", "from", "the", "a", "an", "my", "on", "at", "in",
         "of", "and", "with", "by", "ko", "ne", "ka", "ki", "ke", "se",
-        "today", "yesterday", "tomorrow", "money", "cash", "bucks", "friend"
+        "today", "yesterday", "tomorrow", "money", "cash", "bucks", "friend",
+        "took", "take", "taken", "give", "gave", "back", "return", "repay",
+        "returning", "payback", "liya", "liye", "diya", "diye", "lena", "dena",
+        "borrowed", "borrow", "loan", "loans", "loaning"
     )
 
     val priceCueWords: Set<String> = setOf(
         "for", "of", "cost", "worth", "total", "price", "spent", "spend",
         "paid", "pay", "bill", "billed", "charged", "loaned", "lent", "loan",
+        "borrowed", "borrow", "owe", "owed", "took",
         "got", "received", "allowance", "salary", "income"
     )
 

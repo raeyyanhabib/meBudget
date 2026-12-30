@@ -28,8 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
+import com.mebudget.app.data.local.LoanDirection
 import com.mebudget.app.data.local.LoanEntity
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetOptions
@@ -46,11 +48,13 @@ fun AddEditLoanDialog(
         personName: String,
         amount: Double,
         currencyCode: String,
-        note: String
+        note: String,
+        direction: String
     ) -> Unit,
     onDismiss: () -> Unit,
     onDelete: ((LoanEntity) -> Unit)? = null
 ) {
+    var direction by remember(existing) { mutableStateOf(existing?.direction ?: LoanDirection.GIVEN) }
     var personName by remember(existing) { mutableStateOf(existing?.personName.orEmpty()) }
     var amountInput by remember(existing) {
         mutableStateOf(
@@ -83,6 +87,35 @@ fun AddEditLoanDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        LoanDirection.GIVEN to "Lent (To receive)",
+                        LoanDirection.TAKEN to "Borrowed (Give back)"
+                    ).forEach { (value, label) ->
+                        val active = direction == value
+                        Surface(
+                            onClick = { direction = value },
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (active) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (active) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp)
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = personName,
                     onValueChange = { personName = it },
@@ -146,7 +179,11 @@ fun AddEditLoanDialog(
                         )
                         existing.returnedAt?.let { returnedTime ->
                             Text(
-                                text = "Received ${Formatters.formatDateTime(returnedTime)}",
+                                text = if (direction == LoanDirection.TAKEN) {
+                                    "Returned ${Formatters.formatDateTime(returnedTime)}"
+                                } else {
+                                    "Received ${Formatters.formatDateTime(returnedTime)}"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -181,7 +218,8 @@ fun AddEditLoanDialog(
                         personName,
                         amount,
                         currency,
-                        note
+                        note,
+                        direction
                     )
                 },
                 enabled = personName.isNotBlank() && parsedAmount != null && parsedAmount > 0.0,

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
 import com.mebudget.app.data.local.CategoryEntity
+import com.mebudget.app.data.local.LoanDirection
 import com.mebudget.app.ui.EditableDraft
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.MeBudgetOptions
@@ -64,6 +65,7 @@ fun EditEntryDialog(
     var currency by remember(draft) { mutableStateOf(draft.currencyCode) }
     var selectedCategoryId by remember(draft) { mutableStateOf(draft.categoryId) }
     var personName by remember(draft) { mutableStateOf(draft.personName) }
+    var loanDirection by remember(draft) { mutableStateOf(draft.loanDirection) }
     var note by remember(draft) { mutableStateOf(draft.note) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -153,6 +155,35 @@ fun EditEntryDialog(
                 }
 
                 if (isLoan) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            LoanDirection.GIVEN to "Lent (To receive)",
+                            LoanDirection.TAKEN to "Borrowed (Give back)"
+                        ).forEach { (value, label) ->
+                            val active = loanDirection == value
+                            Surface(
+                                onClick = { loanDirection = value },
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = personName,
                         onValueChange = { personName = it },
@@ -251,6 +282,7 @@ fun EditEntryDialog(
                             currencyCode = currency,
                             categoryId = if (isLoan) null else selectedCategoryId,
                             personName = personName.trim(),
+                            loanDirection = loanDirection,
                             note = note.trim()
                         )
                     )

@@ -56,7 +56,8 @@ data class LoanEntity(
     val note: String,                  // cleaned note / original entry
     val timestamp: Long,               // epoch millis when loan was recorded
     val isReturned: Boolean = false,   // checklist completion status
-    val returnedAt: Long? = null       // epoch millis when marked received
+    val returnedAt: Long? = null,      // epoch millis when marked received/returned
+    val direction: String = LoanDirection.GIVEN // "GIVEN" (lent) | "TAKEN" (borrowed)
 )
 
 @Entity(

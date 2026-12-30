@@ -56,7 +56,8 @@ class SaveEntryUseCase(
                     note = clean,
                     timestamp = nowMillis,
                     isReturned = false,
-                    returnedAt = null
+                    returnedAt = null,
+                    direction = parsed.loanDirection
                 )
                 val insertedId = loanDao.insert(loan)
                 SaveEntryResult.Saved.Loan(loan.copy(id = insertedId.toInt()))
@@ -78,5 +79,39 @@ class SaveEntryUseCase(
         } catch (t: Throwable) {
             SaveEntryResult.Failed(t)
         }
+    }
+
+    /**
+     * Parses input using real DataStore settings & Room categories so the home-screen
+     * widget can render the inline confirmation bar before committing to SQLite.
+     */
+    suspend fun parseForConfirmation(rawInput: String): ParsedConfirmation? = withContext(ioDispatcher) {
+        val clean = rawInput.trim()
+        if (clean.isEmpty()) return@withContext null
+
+        val settings = settingsReader.readSettings()
+        val categories = categoryDao.getAll()
+        val parsed = TransactionParser.parse(
+            input = clean,
+            defaultCurrency = settings.defaultCurrency,
+            categories = categories,
+            autocorrectEnabled = settings.autocorrectEnabled
+        )
+        val amount = parsed.amount ?: return@withContext null
+        if (!amount.isFinite() || amount <= 0.0) return@withContext null
+
+        val categoryName = parsed.categoryId?.let { id ->
+            categories.firstOrNull { it.id == id }?.name
+        }
+        ParsedConfirmation(
+            rawInput = clean,
+            type = parsed.type,
+            amount = amount,
+            currencyCode = parsed.currencyCode.uppercase(Locale.ROOT),
+            categoryName = categoryName,
+            personName = parsed.personName,
+            loanDirection = parsed.loanDirection,
+            displayText = parsed.displayText
+        )
     }
 }

@@ -65,6 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.mebudget.app.R
 import com.mebudget.app.data.local.CategoryEntity
+import com.mebudget.app.data.local.LoanDirection
 import com.mebudget.app.data.local.LoanEntity
 import com.mebudget.app.ui.BudgetSubTab
 import com.mebudget.app.ui.Formatters
@@ -90,6 +91,7 @@ fun SummaryScreen(
     onAddLoanClick: () -> Unit,
     onEditLoanClick: (LoanEntity) -> Unit,
     onToggleLoanReturned: (LoanEntity) -> Unit,
+    onDismissLoanReminder: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val defaultCurrency = uiState.defaultCurrency
@@ -189,7 +191,8 @@ fun SummaryScreen(
                     defaultCurrency = defaultCurrency,
                     onAddLoanClick = onAddLoanClick,
                     onEditLoanClick = onEditLoanClick,
-                    onToggleLoanReturned = onToggleLoanReturned
+                    onToggleLoanReturned = onToggleLoanReturned,
+                    onDismissLoanReminder = onDismissLoanReminder
                 )
             } else {
                 ExpensesSubView(
@@ -616,17 +619,82 @@ private fun LoansSubView(
     defaultCurrency: String,
     onAddLoanClick: () -> Unit,
     onEditLoanClick: (LoanEntity) -> Unit,
-    onToggleLoanReturned: (LoanEntity) -> Unit
+    onToggleLoanReturned: (LoanEntity) -> Unit,
+    onDismissLoanReminder: () -> Unit
 ) {
+    val activeGiven = remember(uiState.loans) {
+        uiState.loans.filter { !it.isReturned && it.direction != LoanDirection.TAKEN }
+    }
+    val activeTaken = remember(uiState.loans) {
+        uiState.loans.filter { !it.isReturned && it.direction == LoanDirection.TAKEN }
+    }
+    val settledLoans = remember(uiState.loans) {
+        uiState.loans.filter { it.isReturned }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        if (uiState.showResetDayLoanReminder) {
+            item(key = "loans_reset_reminder") {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Reset-day loan reminder",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            TextButton(
+                                onClick = onDismissLoanReminder,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Text(
+                                    text = "Dismiss",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (activeGiven.isNotEmpty()) {
+                            val names = activeGiven.map { it.personName }.distinct().take(4).joinToString(", ")
+                            Text(
+                                text = "To receive (${activeGiven.size}): $names",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        if (activeTaken.isNotEmpty()) {
+                            val names = activeTaken.map { it.personName }.distinct().take(4).joinToString(", ")
+                            Text(
+                                text = "To give back (${activeTaken.size}): $names",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item(key = "loans_summary") {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -657,56 +725,70 @@ private fun LoansSubView(
                         )
                     }
                 }
-                if (uiState.outstandingLoansByCurrency.isEmpty()) {
-                    Text(
-                        text = Formatters.formatMoney(0.0, defaultCurrency),
-                        style = MaterialTheme.typography.displayMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                } else {
-                    uiState.outstandingLoansByCurrency.entries.forEach { (currency, total) ->
-                        Text(
-                            text = Formatters.formatMoney(total, currency),
-                            style = MaterialTheme.typography.displayMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Open",
+                            text = "To receive (${uiState.openToReceiveCount})",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(
-                            text = uiState.activeLoanCount.toString(),
-                            style = MeBudgetMonoStyles.monoMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
+                        if (uiState.toReceiveByCurrency.isEmpty()) {
+                            Text(
+                                text = Formatters.formatMoney(0.0, defaultCurrency),
+                                style = MeBudgetMonoStyles.monoLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        } else {
+                            uiState.toReceiveByCurrency.entries.forEach { (currency, total) ->
+                                Text(
+                                    text = Formatters.formatMoney(total, currency),
+                                    style = MeBudgetMonoStyles.monoLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
                     }
+
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Received",
+                            text = "To give back (${uiState.openToGiveBackCount})",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(
-                            text = uiState.settledLoanCount.toString(),
-                            style = MeBudgetMonoStyles.monoMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
+                        if (uiState.toGiveBackByCurrency.isEmpty()) {
+                            Text(
+                                text = Formatters.formatMoney(0.0, defaultCurrency),
+                                style = MeBudgetMonoStyles.monoLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        } else {
+                            uiState.toGiveBackByCurrency.entries.forEach { (currency, total) ->
+                                Text(
+                                    text = Formatters.formatMoney(total, currency),
+                                    style = MeBudgetMonoStyles.monoLarge,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
+
+                Text(
+                    text = "Settled: ${uiState.settledLoanCount}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 HorizontalDivider(
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                     thickness = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
@@ -716,32 +798,77 @@ private fun LoansSubView(
         if (uiState.loans.isEmpty()) {
             item(key = "loans_empty") {
                 Text(
-                    text = "No loans logged yet. Say or type \"loaned 1500 to Ali\" on the Log screen, or tap Add loan above.",
+                    text = "No loans logged yet. Say or type \"loaned 1500 to Ali\" or \"borrowed 2000 from Sara\", or tap Add loan above.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
         } else {
-            item(key = "loans_checklist") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
+            if (activeGiven.isNotEmpty()) {
+                item(key = "loans_section_given") {
+                    LoanSectionBlock(
+                        title = "To receive",
+                        loans = activeGiven,
+                        onToggleReturned = onToggleLoanReturned,
+                        onEditLoan = onEditLoanClick
                     )
-                    uiState.loans.forEach { loan ->
-                        LoanChecklistRow(
-                            loan = loan,
-                            onToggleReturned = { onToggleLoanReturned(loan) },
-                            onClick = { onEditLoanClick(loan) }
-                        )
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-                    }
                 }
             }
+
+            if (activeTaken.isNotEmpty()) {
+                item(key = "loans_section_taken") {
+                    LoanSectionBlock(
+                        title = "To give back",
+                        loans = activeTaken,
+                        onToggleReturned = onToggleLoanReturned,
+                        onEditLoan = onEditLoanClick
+                    )
+                }
+            }
+
+            if (settledLoans.isNotEmpty()) {
+                item(key = "loans_section_settled") {
+                    LoanSectionBlock(
+                        title = "Settled",
+                        loans = settledLoans,
+                        onToggleReturned = onToggleLoanReturned,
+                        onEditLoan = onEditLoanClick
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoanSectionBlock(
+    title: String,
+    loans: List<LoanEntity>,
+    onToggleReturned: (LoanEntity) -> Unit,
+    onEditLoan: (LoanEntity) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        loans.forEach { loan ->
+            LoanChecklistRow(
+                loan = loan,
+                onToggleReturned = { onToggleReturned(loan) },
+                onClick = { onEditLoan(loan) }
+            )
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
         }
     }
 }
@@ -753,6 +880,7 @@ private fun LoanChecklistRow(
     onClick: () -> Unit
 ) {
     val settled = loan.isReturned
+    val isTaken = loan.direction == LoanDirection.TAKEN
 
     Row(
         modifier = Modifier
@@ -802,7 +930,11 @@ private fun LoanChecklistRow(
             }
             loan.returnedAt?.let { returnedTime ->
                 Text(
-                    text = "Received ${Formatters.formatDateTime(returnedTime)}",
+                    text = if (isTaken) {
+                        "Returned ${Formatters.formatDateTime(returnedTime)}"
+                    } else {
+                        "Received ${Formatters.formatDateTime(returnedTime)}"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
@@ -818,10 +950,10 @@ private fun LoanChecklistRow(
             Text(
                 text = Formatters.formatMoney(loan.amount, loan.currencyCode),
                 style = MeBudgetMonoStyles.monoMedium,
-                color = if (settled) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
+                color = when {
+                    settled -> MaterialTheme.colorScheme.onSurfaceVariant
+                    isTaken -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurface
                 }
             )
             Text(

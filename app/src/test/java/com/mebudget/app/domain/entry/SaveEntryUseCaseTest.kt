@@ -5,6 +5,7 @@ import com.mebudget.app.data.local.CategoryDao
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.CurrencyTypeTotal
 import com.mebudget.app.data.local.LoanDao
+import com.mebudget.app.data.local.LoanDirection
 import com.mebudget.app.data.local.LoanEntity
 import com.mebudget.app.data.local.TransactionDao
 import com.mebudget.app.data.local.TransactionEntity
@@ -146,10 +147,34 @@ class SaveEntryUseCaseTest {
         assertTrue(result is SaveEntryResult.Saved.Loan)
         val saved = (result as SaveEntryResult.Saved.Loan).entity
         assertEquals("Ali", saved.personName)
+        assertEquals(LoanDirection.GIVEN, saved.direction)
         assertEquals(1500.0, saved.amount, 0.001)
         assertEquals("PKR", saved.currencyCode)
         assertEquals(0, txDao.items.size)
         assertEquals(1, loanDao.items.size)
+    }
+
+    @Test
+    fun savesBorrowedLoanWithTakenDirection() = runBlocking {
+        val (useCase, txDao, loanDao) = buildUseCase()
+        val result = useCase.execute("borrowed 2000 from Sara")
+        assertTrue(result is SaveEntryResult.Saved.Loan)
+        val saved = (result as SaveEntryResult.Saved.Loan).entity
+        assertEquals("Sara", saved.personName)
+        assertEquals(LoanDirection.TAKEN, saved.direction)
+        assertEquals(2000.0, saved.amount, 0.001)
+        assertEquals(0, txDao.items.size)
+        assertEquals(1, loanDao.items.size)
+    }
+
+    @Test
+    fun parseForConfirmationAwaitsRealCategoriesAndSettings() = runBlocking {
+        val (useCase, _, _) = buildUseCase(settingsDelayMs = 15L, catDelayMs = 15L)
+        val parsed = useCase.parseForConfirmation("450 lunch uni")
+        assertEquals("EXPENSE", parsed?.type)
+        assertEquals("University", parsed?.categoryName)
+        assertEquals(450.0, parsed!!.amount, 0.001)
+        assertNull(useCase.parseForConfirmation("lunch"))
     }
 
     @Test

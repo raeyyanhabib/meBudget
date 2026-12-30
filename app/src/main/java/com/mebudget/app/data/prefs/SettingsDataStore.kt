@@ -28,7 +28,8 @@ data class UserSettings(
     val appLockEnabled: Boolean = false,
     val onboardingComplete: Boolean = false,
     val firstLaunchDayOfMonth: Int? = null,
-    val midMonthPromptHandled: Boolean = false
+    val midMonthPromptHandled: Boolean = false,
+    val lastLoanReminderDismissedCycleKey: String? = null
 )
 
 class SettingsDataStore(private val context: Context) : UserSettingsReader {
@@ -46,6 +47,7 @@ class SettingsDataStore(private val context: Context) : UserSettingsReader {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val FIRST_LAUNCH_DAY = intPreferencesKey("first_launch_day_of_month")
         val MID_MONTH_PROMPT_HANDLED = booleanPreferencesKey("mid_month_prompt_handled")
+        val LOAN_REMINDER_DISMISSED_CYCLE = stringPreferencesKey("loan_reminder_dismissed_cycle_key")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -61,7 +63,8 @@ class SettingsDataStore(private val context: Context) : UserSettingsReader {
             appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
             onboardingComplete = prefs[Keys.ONBOARDING_COMPLETE] ?: false,
             firstLaunchDayOfMonth = prefs[Keys.FIRST_LAUNCH_DAY],
-            midMonthPromptHandled = prefs[Keys.MID_MONTH_PROMPT_HANDLED] ?: false
+            midMonthPromptHandled = prefs[Keys.MID_MONTH_PROMPT_HANDLED] ?: false,
+            lastLoanReminderDismissedCycleKey = prefs[Keys.LOAN_REMINDER_DISMISSED_CYCLE]
         )
     }
 
@@ -107,5 +110,9 @@ class SettingsDataStore(private val context: Context) : UserSettingsReader {
 
     suspend fun setMidMonthPromptHandled(handled: Boolean) {
         context.dataStore.edit { it[Keys.MID_MONTH_PROMPT_HANDLED] = handled }
+    }
+
+    suspend fun setLoanReminderDismissedCycleKey(cycleKey: String) {
+        context.dataStore.edit { it[Keys.LOAN_REMINDER_DISMISSED_CYCLE] = cycleKey }
     }
 }

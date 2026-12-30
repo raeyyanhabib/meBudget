@@ -1,5 +1,6 @@
 package com.mebudget.app.domain.parser
 
+import com.mebudget.app.data.local.LoanDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -147,8 +148,43 @@ class TransactionParserTest {
             autocorrectEnabled = true
         )
         assertEquals("LOAN", romanUrdu.type)
+        assertEquals(LoanDirection.GIVEN, romanUrdu.loanDirection)
         assertEquals(1500.0, romanUrdu.amount!!, 0.001)
         assertEquals("Ali", romanUrdu.personName)
+    }
+
+    @Test
+    fun parse_detectsLoanDirectionsAndVariants() {
+        val simpleLoan = TransactionParser.parse("loan 500 to Ali", "PKR", defaultCategories, true)
+        assertEquals("LOAN", simpleLoan.type)
+        assertEquals(LoanDirection.GIVEN, simpleLoan.loanDirection)
+        assertEquals("Ali", simpleLoan.personName)
+
+        val loaning = TransactionParser.parse("loaning 800 to Hamza", "PKR", defaultCategories, true)
+        assertEquals("LOAN", loaning.type)
+        assertEquals(LoanDirection.GIVEN, loaning.loanDirection)
+        assertEquals("Hamza", loaning.personName)
+
+        val borrowed = TransactionParser.parse("borrowed 2000 from Sara", "PKR", defaultCategories, true)
+        assertEquals("LOAN", borrowed.type)
+        assertEquals(LoanDirection.TAKEN, borrowed.loanDirection)
+        assertEquals(2000.0, borrowed.amount!!, 0.001)
+        assertEquals("Sara", borrowed.personName)
+
+        val tookLoan = TransactionParser.parse("took loan 1000 from Ahmed", "PKR", defaultCategories, true)
+        assertEquals("LOAN", tookLoan.type)
+        assertEquals(LoanDirection.TAKEN, tookLoan.loanDirection)
+        assertEquals("Ahmed", tookLoan.personName)
+
+        val owe = TransactionParser.parse("owe 600 to Bilal", "PKR", defaultCategories, true)
+        assertEquals("LOAN", owe.type)
+        assertEquals(LoanDirection.TAKEN, owe.loanDirection)
+        assertEquals("Bilal", owe.personName)
+
+        val romanTaken = TransactionParser.parse("Sara se 1500 udhar liya", "PKR", defaultCategories, true)
+        assertEquals("LOAN", romanTaken.type)
+        assertEquals(LoanDirection.TAKEN, romanTaken.loanDirection)
+        assertEquals("Sara", romanTaken.personName)
     }
 
     @Test

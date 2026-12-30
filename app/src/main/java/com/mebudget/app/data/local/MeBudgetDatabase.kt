@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LoanEntity::class,
         DeletedTransactionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class MeBudgetDatabase : RoomDatabase() {
@@ -79,13 +79,21 @@ abstract class MeBudgetDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `loans` ADD COLUMN `direction` TEXT NOT NULL DEFAULT 'GIVEN'"
+                )
+            }
+        }
+
         fun create(context: Context): MeBudgetDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 MeBudgetDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

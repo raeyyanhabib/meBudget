@@ -9,12 +9,14 @@ import com.mebudget.app.AppContainer
 import com.mebudget.app.data.local.CategoryEntity
 import com.mebudget.app.data.local.DeletedTransactionEntity
 import com.mebudget.app.data.local.ExchangeRateEntity
+import com.mebudget.app.data.local.LoanDirection
 import com.mebudget.app.data.local.LoanEntity
 import com.mebudget.app.data.local.TransactionEntity
 import com.mebudget.app.data.prefs.AppThemeMode
 import com.mebudget.app.data.prefs.UserSettings
 import com.mebudget.app.domain.cycle.BillingCycle
 import com.mebudget.app.domain.cycle.BillingCycleHelper
+import com.mebudget.app.domain.cycle.LoanReminderHelper
 import com.mebudget.app.domain.entry.SaveEntryResult
 import com.mebudget.app.domain.parser.CategoryKeywordIndex
 import com.mebudget.app.domain.parser.CategoryTemplateSeed
@@ -63,6 +65,7 @@ data class EditableDraft(
     val note: String,
     val rawText: String,
     val personName: String = "",
+    val loanDirection: String = LoanDirection.GIVEN,
     val existingTransactionId: Int? = null,
     val existingTimestamp: Long? = null,
     val existingTransaction: TransactionEntity? = null
@@ -347,8 +350,15 @@ class MeBudgetViewModel(
         categoriesFlow,
         container.loanDao.observeAll(),
         navState.map { it.budgetSubTab }.distinctUntilChanged(),
-        settingsFlow.map { it.defaultCurrency }.distinctUntilChanged()
-    ) { snapshot, categories, loans, subTab, defaultCurrency ->
+        combine(
+            settingsFlow.map {
+                Triple(it.defaultCurrency, it.cycleResetDay, it.lastLoanReminderDismissedCycleKey)
+            }.distinctUntilChanged(),
+            currentCycleFlow,
+            ::Pair
+        )
+    ) { snapshot, categories, loans, subTab, (settingsTuple, currentCycle) ->
+        val (defaultCurrency, cycleResetDay, dismissedCycleKey) = settingsTuple
         val categorySummaries = categories.map { cat ->
             CategorySpendSummary(
                 category = cat,
@@ -357,9 +367,27 @@ class MeBudgetViewModel(
         }.sortedByDescending { it.spentInDefaultCurrency }
 
         val activeLoans = loans.filter { !it.isReturned }
+        val activeGiven = activeLoans.filter { it.direction != LoanDirection.TAKEN }
+        val activeTaken = activeLoans.filter { it.direction == LoanDirection.TAKEN }
+
         val outstandingByCurrency = activeLoans
             .groupBy { it.currencyCode.uppercase(Locale.ROOT) }
             .mapValues { (_, items) -> items.sumOf { it.amount } }
+        val toReceiveByCurrency = activeGiven
+            .groupBy { it.currencyCode.uppercase(Locale.ROOT) }
+            .mapValues { (_, items) -> items.sumOf { it.amount } }
+        val toGiveBackByCurrency = activeTaken
+            .groupBy { it.currencyCode.uppercase(Locale.ROOT) }
+            .mapValues { (_, items) -> items.sumOf { it.amount } }
+
+        val showResetReminder = LoanReminderHelper.shouldShowResetDayReminder(
+            today = LocalDate.now(),
+            cycleResetDay = cycleResetDay,
+            currentCycleKey = currentCycle.cycleKey,
+            currentCycleStartMillis = currentCycle.startMillis,
+            dismissedCycleKey = dismissedCycleKey,
+            pendingLoans = activeLoans
+        )
 
         BudgetUiState(
             budgetSubTab = subTab,
@@ -376,7 +404,14 @@ class MeBudgetViewModel(
             loans = loans,
             activeLoanCount = activeLoans.size,
             settledLoanCount = loans.size - activeLoans.size,
-            outstandingLoansByCurrency = outstandingByCurrency
+            outstandingLoansByCurrency = outstandingByCurrency,
+            toReceiveByCurrency = toReceiveByCurrency,
+            toGiveBackByCurrency = toGiveBackByCurrency,
+            openToReceiveCount = activeGiven.size,
+            openToGiveBackCount = activeTaken.size,
+            showResetDayLoanReminder = showResetReminder,
+            reminderCycleKey = currentCycle.cycleKey,
+            cycleResetDay = cycleResetDay
         )
     }
         .flowOn(Dispatchers.Default)
@@ -611,7 +646,8 @@ class MeBudgetViewModel(
                 categoryId = preview.categoryId,
                 note = preview.displayText,
                 rawText = raw,
-                personName = preview.personName.orEmpty()
+                personName = preview.personName.orEmpty(),
+                loanDirection = preview.loanDirection
             )
         )
     }
@@ -713,7 +749,8 @@ class MeBudgetViewModel(
                 personName = person,
                 amount = draft.amount,
                 currencyCode = draft.currencyCode,
-                note = draft.note.ifBlank { draft.rawText }
+                note = draft.note.ifBlank { draft.rawText },
+                direction = draft.loanDirection
             )
         } else {
             AppLogger.action("draft_save_new", "type=${draft.type} currency=${draft.currencyCode}")
@@ -765,7 +802,8 @@ class MeBudgetViewModel(
         personName: String,
         amount: Double,
         currencyCode: String,
-        note: String
+        note: String,
+        direction: String = LoanDirection.GIVEN
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             val entity = LoanEntity(
@@ -775,7 +813,8 @@ class MeBudgetViewModel(
                 note = note,
                 timestamp = System.currentTimeMillis(),
                 isReturned = false,
-                returnedAt = null
+                returnedAt = null,
+                direction = direction
             )
             val id = container.loanDao.insert(entity)
             AppLogger.action("loan_saved", "id=$id currency=${currencyCode.uppercase(Locale.ROOT)}")
@@ -872,7 +911,8 @@ class MeBudgetViewModel(
         personName: String,
         amount: Double,
         currencyCode: String,
-        note: String
+        note: String,
+        direction: String = LoanDirection.GIVEN
     ) {
         val cleanPerson = personName.trim()
         if (cleanPerson.isEmpty() || !amount.isFinite() || amount <= 0.0) {
@@ -889,7 +929,8 @@ class MeBudgetViewModel(
                 note = note.trim(),
                 timestamp = existingTimestamp ?: System.currentTimeMillis(),
                 isReturned = existingIsReturned,
-                returnedAt = existingReturnedAt
+                returnedAt = existingReturnedAt,
+                direction = direction
             )
             val insertedId = if (existingId == null) {
                 val id = container.loanDao.insert(entity)
@@ -916,6 +957,7 @@ class MeBudgetViewModel(
 
     fun toggleLoanReturned(loan: LoanEntity) {
         val nowReturned = !loan.isReturned
+        val isTaken = loan.direction == LoanDirection.TAKEN
         viewModelScope.launch(Dispatchers.IO) {
             container.loanDao.update(
                 loan.copy(
@@ -923,13 +965,25 @@ class MeBudgetViewModel(
                     returnedAt = if (nowReturned) System.currentTimeMillis() else null
                 )
             )
-            AppLogger.action("loan_returned_toggled", "id=${loan.id} returned=$nowReturned")
+            AppLogger.action("loan_returned_toggled", "id=${loan.id} returned=$nowReturned dir=${loan.direction}")
             withContext(Dispatchers.Main) {
                 showMessage(
-                    if (nowReturned) "Marked ${loan.personName} as received"
-                    else "Marked ${loan.personName} as pending"
+                    when {
+                        nowReturned && isTaken -> "Marked ${loan.personName} as returned"
+                        nowReturned -> "Marked ${loan.personName} as received"
+                        else -> "Marked ${loan.personName} as pending"
+                    }
                 )
             }
+        }
+    }
+
+    fun dismissLoanResetReminder() {
+        val cycleKey = budgetState.value.reminderCycleKey
+        if (cycleKey.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            container.settingsDataStore.setLoanReminderDismissedCycleKey(cycleKey)
+            AppLogger.action("loan_reset_reminder_dismissed", "cycle=$cycleKey")
         }
     }
 

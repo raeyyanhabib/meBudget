@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mebudget.app.R
+import com.mebudget.app.data.local.LoanDirection
 import com.mebudget.app.domain.parser.ParsedTransaction
 import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.theme.MeBudgetIcons
@@ -44,7 +45,9 @@ fun PreviewConfirmCard(
 ) {
     val isAllowance = parsed.type == "ALLOWANCE"
     val isLoan = parsed.type == "LOAN"
+    val isBorrowedLoan = isLoan && parsed.loanDirection == LoanDirection.TAKEN
     val displayTitle = when {
+        isBorrowedLoan -> "Loan from ${parsed.personName ?: "Person"}"
         isLoan -> "Loan to ${parsed.personName ?: "Person"}"
         categoryName != null -> categoryName
         isAllowance -> "Allowance"
@@ -55,7 +58,8 @@ fun PreviewConfirmCard(
         Formatters.formatMoney(it, parsed.currencyCode, showPlus = isAllowance)
     } ?: "${parsed.currencyCode} --"
     val typeLabel = when {
-        isLoan -> "Loan"
+        isBorrowedLoan -> "Loan to give back"
+        isLoan -> "Loan to receive"
         isAllowance -> "Allowance"
         else -> "Expense"
     }
