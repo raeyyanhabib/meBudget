@@ -46,8 +46,12 @@
     <string name="onboarding_title">Configura tu presupuesto</string>
     <string name="onboarding_subtitle">Elige tu moneda y categorías. Cada una incluye palabras clave para clasificarse automáticamente.</string>
     <string name="action_start_logging">Empezar</string>
-    <string name="widget_quick_log_label">Registro rápido</string>
-    <string name="widget_quick_log_description">Añade un gasto por texto o voz sin desbloquear la app. No muestra datos guardados.</string>
+    <string name="widget_quick_log_label">Registro rápido (Tema)</string>
+    <string name="widget_quick_log_description">Sigue el tema de meBudget. Añade por texto o voz sin desbloquear.</string>
+    <string name="widget_minimal_light_label">Registro rápido (Blanco)</string>
+    <string name="widget_minimal_light_description">Widget blanco limpio con tonos café. No muestra datos en reposo.</string>
+    <string name="widget_minimal_dark_label">Registro rápido (Negro)</string>
+    <string name="widget_minimal_dark_description">Widget negro minimalista con matices café y blancos.</string>
     <string name="widget_add_expense">Añadir gasto</string>
     <string name="widget_add_expense_cd">Añadir gasto escribiendo</string>
     <string name="widget_voice_cd">Añadir gasto por voz</string>

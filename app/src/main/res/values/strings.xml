@@ -46,8 +46,12 @@
     <string name="onboarding_title">Set up your budget</string>
     <string name="onboarding_subtitle">Pick your currency and the categories you use. Each includes built-in trigger words for auto-sorting.</string>
     <string name="action_start_logging">Start logging</string>
-    <string name="widget_quick_log_label">Quick Log</string>
-    <string name="widget_quick_log_description">Add an expense by typing or voice without unlocking the app. Shows no saved data.</string>
+    <string name="widget_quick_log_label">Quick Log (App theme)</string>
+    <string name="widget_quick_log_description">Matches your meBudget theme. Add entries by typing or voice without unlocking.</string>
+    <string name="widget_minimal_light_label">Quick Log (Minimal White)</string>
+    <string name="widget_minimal_light_description">Clean white widget with coffee accents. Shows no saved data while idle.</string>
+    <string name="widget_minimal_dark_label">Quick Log (Minimal Black)</string>
+    <string name="widget_minimal_dark_description">Minimal black widget with coffee and white undertones. Shows no saved data while idle.</string>
     <string name="widget_add_expense">Add expense</string>
     <string name="widget_add_expense_cd">Add expense by typing</string>
     <string name="widget_voice_cd">Add expense by voice</string>

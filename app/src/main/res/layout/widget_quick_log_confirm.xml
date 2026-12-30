@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_surface"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="10dp">
+
+    <FrameLayout
+        android:id="@+id/widget_app_icon_container"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_marginEnd="10dp"
+        android:background="@drawable/widget_bg_logo">
+
+        <ImageView
+            android:id="@+id/widget_app_icon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/app_name"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_app_logo" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_confirm_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/pt_sans_bold"
+            android:maxLines="1"
+            android:textColor="#2E221B"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/widget_confirm_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/pt_sans_regular"
+            android:maxLines="1"
+            android:textColor="#756256"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/widget_cancel_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/widget_bg_action"
+        android:contentDescription="@string/action_cancel"
+        android:padding="13dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_close" />
+
+    <ImageButton
+        android:id="@+id/widget_confirm_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_bg_action"
+        android:contentDescription="@string/action_confirm"
+        android:padding="13dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_check" />
+
+</LinearLayout>

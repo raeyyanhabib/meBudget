@@ -46,8 +46,12 @@
     <string name="onboarding_title">إعداد ميزانيتك</string>
     <string name="onboarding_subtitle">اختر عملتك والفئات التي تستخدمها. تتضمن كل فئة كلمات مفتاحية للتصنيف التلقائي.</string>
     <string name="action_start_logging">ابدأ التسجيل</string>
-    <string name="widget_quick_log_label">تسجيل سريع</string>
-    <string name="widget_quick_log_description">أضف مصروفاً بالكتابة أو الصوت دون فتح القفل. لا يعرض أي بيانات محفوظة.</string>
+    <string name="widget_quick_log_label">تسجيل سريع (المظهر)</string>
+    <string name="widget_quick_log_description">يتطابق مع مظهر meBudget. أضف بالكتابة أو الصوت دون فتح القفل.</string>
+    <string name="widget_minimal_light_label">تسجيل سريع (أبيض)</string>
+    <string name="widget_minimal_light_description">أداة بيضاء بسيطة بلمسات القهوة. لا تعرض بيانات عند السكون.</string>
+    <string name="widget_minimal_dark_label">تسجيل سريع (أسود)</string>
+    <string name="widget_minimal_dark_description">أداة سوداء بسيطة بلمسات القهوة والأبيض. لا تعرض بيانات عند السكون.</string>
     <string name="widget_add_expense">إضافة مصروف</string>
     <string name="widget_add_expense_cd">إضافة مصروف بالكتابة</string>
     <string name="widget_voice_cd">إضافة مصروف بالصوت</string>

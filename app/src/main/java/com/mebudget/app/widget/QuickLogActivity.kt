@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -58,12 +57,14 @@ import androidx.lifecycle.lifecycleScope
 import com.mebudget.app.MainActivity
 import com.mebudget.app.MeBudgetApp
 import com.mebudget.app.R
+import com.mebudget.app.data.local.LoanDirection
 import com.mebudget.app.data.prefs.AppThemeMode
-import com.mebudget.app.domain.entry.SaveEntryResult
 import com.mebudget.app.domain.voice.OnDeviceVoiceManager
+import com.mebudget.app.ui.Formatters
 import com.mebudget.app.ui.components.VoiceBar
 import com.mebudget.app.ui.theme.MeBudgetIcons
 import com.mebudget.app.ui.theme.MeBudgetTheme
+import java.util.UUID
 import kotlinx.coroutines.launch
 
 /**
@@ -73,7 +74,6 @@ import kotlinx.coroutines.launch
 class QuickLogActivity : AppCompatActivity() {
 
     private var voiceManager: OnDeviceVoiceManager? = null
-    private lateinit var submitter: QuickLogSubmitter
 
     private var themeMode by mutableStateOf(AppThemeMode.SYSTEM)
     private var voiceLanguageTag by mutableStateOf("en-US")
@@ -107,7 +107,6 @@ class QuickLogActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val container = (application as MeBudgetApp).container
-        submitter = QuickLogSubmitter { raw -> container.saveEntryUseCase.execute(raw) }
 
         if (savedInstanceState != null) {
             entryText = savedInstanceState.getString(KEY_ENTRY_TEXT).orEmpty()
@@ -281,36 +280,58 @@ class QuickLogActivity : AppCompatActivity() {
 
     private fun handleSubmit(rawInput: String, fromVoice: Boolean) {
         if (isSaving) return
+        val clean = rawInput.trim()
+        if (clean.isEmpty()) return
         lifecycleScope.launch {
             isSaving = true
-            val result = submitter.submit(rawInput)
-            isSaving = false
-            when (result) {
-                null -> Unit
-                is SaveEntryResult.Saved -> {
-                    Toast.makeText(
-                        this@QuickLogActivity,
-                        getString(R.string.quick_log_saved),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    finish()
-                }
-                SaveEntryResult.NoAmount -> {
+            try {
+                val container = (application as MeBudgetApp).container
+                val parsed = container.saveEntryUseCase.parseForConfirmation(clean)
+                if (parsed == null) {
                     if (fromVoice) {
-                        entryText = rawInput.trim()
+                        entryText = clean
                         isVoiceMode = false
                     }
                     statusMessage = getString(R.string.quick_log_no_amount)
                     statusError = true
+                    return@launch
                 }
-                is SaveEntryResult.Failed -> {
-                    if (fromVoice) {
-                        entryText = rawInput.trim()
-                        isVoiceMode = false
-                    }
-                    statusMessage = getString(R.string.quick_log_save_failed)
-                    statusError = true
+
+                val isAllowance = parsed.type == "ALLOWANCE"
+                val isLoan = parsed.type == "LOAN"
+                val isBorrowed = isLoan && parsed.loanDirection == LoanDirection.TAKEN
+                val amountText = Formatters.formatMoney(
+                    parsed.amount,
+                    parsed.currencyCode,
+                    showPlus = isAllowance
+                )
+                val label = when {
+                    isBorrowed -> "Loan from ${parsed.personName ?: "Person"}"
+                    isLoan -> "Loan to ${parsed.personName ?: "Person"}"
+                    parsed.categoryName != null -> parsed.categoryName
+                    isAllowance -> "Allowance"
+                    else -> "Expense"
                 }
+
+                val draft = PendingWidgetDraft(
+                    draftId = UUID.randomUUID().toString(),
+                    rawInput = parsed.rawInput,
+                    titleLine = "$amountText  $label",
+                    noteLine = parsed.displayText,
+                    createdAtMillis = System.currentTimeMillis()
+                )
+                PendingWidgetDraftStore.save(this@QuickLogActivity, draft)
+                QuickLogWidgetUpdater.updateAll(this@QuickLogActivity)
+                finish()
+            } catch (_: Throwable) {
+                if (fromVoice) {
+                    entryText = clean
+                    isVoiceMode = false
+                }
+                statusMessage = getString(R.string.quick_log_save_failed)
+                statusError = true
+            } finally {
+                isSaving = false
             }
         }
     }

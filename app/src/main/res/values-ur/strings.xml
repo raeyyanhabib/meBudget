@@ -46,8 +46,12 @@
     <string name="onboarding_title">اپنا بجٹ ترتیب دیں</string>
     <string name="onboarding_subtitle">اپنی کرنسی اور زمرے منتخب کریں۔ ہر زمرے میں خودکار درجہ بندی کے الفاظ شامل ہیں۔</string>
     <string name="action_start_logging">شروع کریں</string>
-    <string name="widget_quick_log_label">فوری اندراج</string>
-    <string name="widget_quick_log_description">ایپ کھولے بغیر لکھ کر یا بول کر خرچ درج کریں۔ کوئی محفوظ ڈیٹا نظر نہیں آتا۔</string>
+    <string name="widget_quick_log_label">فوری اندراج (تھیم)</string>
+    <string name="widget_quick_log_description">meBudget کی تھیم کے مطابق۔ ایپ کھولے بغیر لکھ یا بول کر درج کریں۔</string>
+    <string name="widget_minimal_light_label">فوری اندراج (سفید)</string>
+    <string name="widget_minimal_light_description">کافی رنگ کے ساتھ سادہ سفید وجٹ۔ خالی حالت میں کوئی ڈیٹا نہیں دکھاتا۔</string>
+    <string name="widget_minimal_dark_label">فوری اندراج (سیاہ)</string>
+    <string name="widget_minimal_dark_description">کافی اور سفید جھلک کے ساتھ سادہ سیاہ وجٹ۔ کوئی ڈیٹا نہیں دکھاتا۔</string>
     <string name="widget_add_expense">خرچ شامل کریں</string>
     <string name="widget_add_expense_cd">لکھ کر خرچ شامل کریں</string>
     <string name="widget_voice_cd">بول کر خرچ شامل کریں</string>

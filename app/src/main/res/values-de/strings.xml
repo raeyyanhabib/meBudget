@@ -46,8 +46,12 @@
     <string name="onboarding_title">Budget einrichten</string>
     <string name="onboarding_subtitle">Wählen Sie Währung und Kategorien. Jede enthält Schlüsselwörter zur automatischen Sortierung.</string>
     <string name="action_start_logging">Loslegen</string>
-    <string name="widget_quick_log_label">Schnelleintrag</string>
-    <string name="widget_quick_log_description">Ausgaben per Text oder Sprache ohne Entsperren hinzufügen. Zeigt keine gespeicherten Daten.</string>
+    <string name="widget_quick_log_label">Schnelleintrag (App-Theme)</string>
+    <string name="widget_quick_log_description">Folgt dem meBudget-Theme. Per Text oder Sprache ohne Entsperren.</string>
+    <string name="widget_minimal_light_label">Schnelleintrag (Weiß)</string>
+    <string name="widget_minimal_light_description">Schlichtes weißes Widget mit Kaffee-Akzenten. Keine Daten im Leerlauf.</string>
+    <string name="widget_minimal_dark_label">Schnelleintrag (Schwarz)</string>
+    <string name="widget_minimal_dark_description">Minimalistisches schwarzes Widget mit Kaffee- und Weißtönen.</string>
     <string name="widget_add_expense">Ausgabe hinzufügen</string>
     <string name="widget_add_expense_cd">Ausgabe eintippen</string>
     <string name="widget_voice_cd">Ausgabe einsprechen</string>

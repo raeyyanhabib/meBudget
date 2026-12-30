@@ -46,8 +46,12 @@
     <string name="onboarding_title">Configurez votre budget</string>
     <string name="onboarding_subtitle">Choisissez votre devise et vos catégories. Chacune inclut des mots-clés pour le tri automatique.</string>
     <string name="action_start_logging">Commencer</string>
-    <string name="widget_quick_log_label">Saisie rapide</string>
-    <string name="widget_quick_log_description">Ajoutez une dépense par texte ou voix sans déverrouiller l\'app. Aucune donnée affichée.</string>
+    <string name="widget_quick_log_label">Saisie rapide (Thème)</string>
+    <string name="widget_quick_log_description">Suit le thème de meBudget. Ajoutez par texte ou voix sans déverrouiller.</string>
+    <string name="widget_minimal_light_label">Saisie rapide (Blanc)</string>
+    <string name="widget_minimal_light_description">Widget blanc épuré aux touches café. Aucune donnée affichée au repos.</string>
+    <string name="widget_minimal_dark_label">Saisie rapide (Noir)</string>
+    <string name="widget_minimal_dark_description">Widget noir minimaliste aux nuances café et blanches. Aucune donnée au repos.</string>
     <string name="widget_add_expense">Ajouter une dépense</string>
     <string name="widget_add_expense_cd">Ajouter une dépense par texte</string>
     <string name="widget_voice_cd">Ajouter une dépense par voix</string>

@@ -7,17 +7,17 @@
     android:gravity="center_vertical"
     android:layoutDirection="rtl"
     android:orientation="horizontal"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="12dp">
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="10dp">
 
     <ImageButton
         android:id="@+id/widget_mic_button"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginEnd="10dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="8dp"
         android:background="@drawable/widget_bg_mic"
         android:contentDescription="@string/widget_voice_cd"
-        android:padding="14dp"
+        android:padding="13dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_widget_mic" />
 
@@ -25,6 +25,7 @@
         android:id="@+id/widget_text_button"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
         android:layout_weight="1"
         android:background="@drawable/widget_bg_field"
         android:clickable="true"
@@ -35,10 +36,26 @@
         android:gravity="center_vertical|end"
         android:maxLines="1"
         android:minHeight="48dp"
-        android:paddingHorizontal="16dp"
+        android:paddingHorizontal="14dp"
         android:text="@string/widget_add_expense"
         android:textColor="#756256"
         android:textDirection="rtl"
-        android:textSize="15sp" />
+        android:textSize="14sp" />
+
+    <FrameLayout
+        android:id="@+id/widget_app_icon_container"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="@drawable/widget_bg_logo">
+
+        <ImageView
+            android:id="@+id/widget_app_icon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/app_name"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_app_logo" />
+    </FrameLayout>
 
 </LinearLayout>
