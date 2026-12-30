@@ -60,7 +60,11 @@ android {
    * **Voice Input Button:** Tap mic to open a live audio bar with **OK / Confirm** and **3-second silence auto-finalize** (with silent-mic ANR/crash protection).
 4. **Delayed Preview & Inverted Undo Bar:** Preview card appears once at least one digit is typed, displaying parsed **Amount**, **Currency**, **Type (Expense / Allowance / Loan)**, **Category**, and **Note**. Saving or swipe-deleting triggers an inverted-contrast **Undo** bar directly underneath the Quick Entry dock, sliding the typing bar and mic upward so new entries can still be logged immediately.
 5. **Expandable Yesterday & All Expenses:** **Today** stays focused on **Log**. An animated down-arrow expands **Yesterday** inline and leads to a searchable, date-grouped **All expenses** screen for viewing, editing, or swipe-deleting entries from any past date.
-6. **Quick Log Home-Screen Widget (4×2, Write-Only):** A static `AppWidgetProvider` (`RemoteViews`) with only an **"Add expense"** button and a **mic** button. It never displays balances, totals, categories, history, or any saved data. Tapping either launches `QuickLogActivity` (a translucent sheet over the home screen using the shared `SaveEntryUseCase` path with single-submission protection). It works **without unlocking App Lock** because it is strictly write-only, and hides from the lock screen on API 36+ via `res/xml-v36/quick_log_widget_info.xml` (`home_screen|not_keyguard`).
+6. **Three Quick Log Home-Screen Widgets (4×2) with App Icon & Inline Confirmation Bar:** Three interchangeable widgets (all using `AppWidgetProvider` + `RemoteViews`) share the exact same behavior:
+   * **Quick Log (App theme):** follows the in-app **Appearance** setting (`System`, `Light` Coffee Paper, `Dark` Espresso).
+   * **Quick Log (Minimal White):** clean white with warm coffee undertones.
+   * **Quick Log (Minimal Black):** plain black with warm coffee and white undertones.
+   * Each widget shows a small **meBudget** logo icon at the start, an **"Add expense"** field button, and a **mic** button — **zero saved data while idle**. After typing or speaking an entry in `QuickLogActivity`, the entire widget switches into an inline **confirmation bar** displaying the parsed amount/category (or loan), the note text, a **tick (✓)** button to save atomically, and a **cross (✕)** button to discard. Both work without unlocking App Lock and stay off the lock screen on API 36+ (`home_screen|not_keyguard`).
 
 ### 3.2 Localization & Voice Languages
 * **6 UI Display Languages (with variants):**
@@ -80,7 +84,7 @@ android {
 ### 3.4 Expense-First, Allowances, Budget Cards & Friend Loans
 * **Everything Budget + 2-Column Category Cards:** Every expense logs to the `transactions` table and links to a category template (e.g., *University*, *Sports*, *Travelling*, *Food & Dining*). On **Budget**, a full-width 50/50 `Expenses | Loans` bar switches between cycle spending and friend loans. Tapping **Categories** cascades 2-column rectangular category cards downward with spring physics; fill bars appear only when a monthly cap is set, and an odd final **Uncategorized** card spans the full row at the same height.
 * **Non-Rigid Allowances:** Users can optionally log incoming allowances (e.g., *"got 15000 allowance"*) to view Net Remaining Balance alongside total expenses.
-* **Friend Loans Checklist:** Saying or typing *"loaned 1500 to Ali"* logs a loan in `loans`, tracked discreetly under **Budget → Loans** with a repayment checkbox and `returnedAt` timestamp.
+* **Friend Loans Checklist (Lent & Borrowed + Reset-Day Reminder):** Any entry containing `"loan"` (e.g., *"loan 500 to Ali"*, *"loaned 1500 to Ali"*, *"borrowed 2000 from Sara"*, *"took loan 1000 from Ahmed"*) always routes to `loans` inside **Budget → Loans** — never into Expenses. Tracks both **To receive** (`GIVEN`) and **To give back** (`TAKEN`) with repayment checkboxes, `returnedAt` timestamps, and a dismissible **reset-day reminder** card listing pending loans to give and receive each cycle.
 
 ### 3.5 Multi-Currency & Offline Conversion
 * **Default Currency:** Selected on first launch from 12 major currencies (`PKR`, `USD`, `EUR`, `GBP`, `AED`, `SAR`, `CAD`, `AUD`, `INR`, `TRY`, `MYR`, `JPY`). Text/voice parsing currently recognizes 6 currency aliases (`USD`, `EUR`, `GBP`, `PKR`, `AED`, `SAR`).
@@ -104,9 +108,9 @@ android {
 
 ---
 
-## 4. Database Schema (Room v3 / SQLite)
+## 4. Database Schema (Room v4 / SQLite)
 
-Migrations `1 → 2` (`loans`) and `2 → 3` (`deleted_transactions`) are tested and exported under `app/schemas/`.
+Migrations `1 → 2` (`loans`), `2 → 3` (`deleted_transactions`), and `3 → 4` (`loans.direction`) are exported under `app/schemas/`.
 
 ```kotlin
 @Entity(tableName = "categories")
@@ -158,7 +162,8 @@ data class LoanEntity(
     val note: String,
     val timestamp: Long,
     val isReturned: Boolean = false,
-    val returnedAt: Long? = null
+    val returnedAt: Long? = null,
+    val direction: String = "GIVEN"    // "GIVEN" (lent) | "TAKEN" (borrowed)
 )
 
 @Entity(

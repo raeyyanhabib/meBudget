@@ -25,9 +25,9 @@ Ultra-fast, **100% offline** personal expense & allowance tracker for Android �
 - **Flexible Billing Cycles & Full History:** Default 1st-to-1st cycle, custom reset day (`1–28`), mid-month onboarding prompt, 3+ months of browsable cycles, expandable **Yesterday** section on **Log**, and a searchable, date-grouped **All expenses** history screen.
 - **Coffee Paper & Dark Espresso Themes:** Follows the system theme by default with an in-app **Appearance** switcher (`System`, `Light` papery off-white with subtle procedural coffee stains, `Dark` espresso).
 - **Safer Deletes, Swipe-to-Delete & Undo History:** Swipe left on any expense to reveal a red bin and delete with a brief **Undo** bar; restore any of your last 10 deleted entries from **Settings → Recently deleted** (persisted in Room v3).
-- **Loans Checklist:** Log `"loaned 1500 to Ali"` by text or voice and track repayment inside **Budget → Loans**.
+- **Loans Checklist (Lent & Borrowed + Reset-Day Reminder):** Any entry containing `"loan"` (`"loaned 1500 to Ali"`, `"borrowed 2000 from Sara"`, `"took loan 1000 from Ahmed"`) always routes to **Budget → Loans** (never Expenses). Supports **To receive** (`GIVEN`) and **To give back** (`TAKEN`) checklists plus a dismissible **reset-day reminder** for pending loans.
 - **Single-Page Settings + Privacy & About:** Important budget, biometric lock, and backup actions sit on top; compact icon + dropdown preferences sit below without scrolling, plus a **Privacy, source & feedback** row opening the in-app Privacy Policy, GitHub source link, live web policy link, and suggestions email (`raeyyanhabib12@gmail.com`).
-- **Write-Only 4×2 Home-Screen Widget:** A static `AppWidgetProvider` (`RemoteViews`) with only **"Add expense"** and **mic** buttons — zero saved data displayed. Launches the translucent `QuickLogActivity` sheet using the shared `SaveEntryUseCase` save path (with single-submission guard), syncs Appearance & UI locale automatically, hides from the lock screen on API 36+ (`home_screen|not_keyguard`), and adds entries without unlocking App Lock.
+- **3 Aesthetic 4×2 Home-Screen Widgets + Inline Confirmation Bar:** Choose from **App theme** (syncs with Appearance), **Minimal White** (white with coffee accents), or **Minimal Black** (black with coffee & white undertones). Each displays the small meBudget logo icon, **"Add expense"**, and **mic** (zero saved data while idle). After entering an item, the entire widget switches into a confirmation bar with amount, note, **tick (✓)**, and **cross (✕)** — working without unlocking App Lock and hidden from the lock screen on API 36+.
 - **Local CSV Backup & Restore:** Export/import via Android's Storage Access Framework (SAF) with OWASP formula-injection neutralization, header validation, missing-category creation, and duplicate detection (`timestamp + amount + rawText`).
 - **Session-Aware App Lock:** Off by default. Uses native `BiometricPrompt` (`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`) and stays unlocked across app switches until the phone screen turns off or the device reboots.
 
@@ -51,7 +51,7 @@ Ultra-fast, **100% offline** personal expense & allowance tracker for Android �
 
 ```text
 app/
-├── schemas/                                 # Exported Room SQLite schemas (v2, v3) for migrations
+├── schemas/                                 # Exported Room SQLite schemas (v2, v3, v4)
 ├── src/main/
 │   ├── AndroidManifest.xml                  # RECORD_AUDIO only; NO INTERNET permission
 │   ├── res/
