@@ -60,11 +60,10 @@ android {
    * **Voice Input Button:** Tap mic to open a live audio bar with **OK / Confirm** and **3-second silence auto-finalize** (with silent-mic ANR/crash protection).
 4. **Delayed Preview & Inverted Undo Bar:** Preview card appears once at least one digit is typed, displaying parsed **Amount**, **Currency**, **Type (Expense / Allowance / Loan)**, **Category**, and **Note**. Saving or swipe-deleting triggers an inverted-contrast **Undo** bar directly underneath the Quick Entry dock, sliding the typing bar and mic upward so new entries can still be logged immediately.
 5. **Expandable Yesterday & All Expenses:** **Today** stays focused on **Log**. An animated down-arrow expands **Yesterday** inline and leads to a searchable, date-grouped **All expenses** screen for viewing, editing, or swipe-deleting entries from any past date.
-6. **Three Quick Log Home-Screen Widgets (4×2) with App Icon & Inline Confirmation Bar:** Three interchangeable widgets (all using `AppWidgetProvider` + `RemoteViews`) share the exact same behavior:
-   * **Quick Log (App theme):** follows the in-app **Appearance** setting (`System`, `Light` Coffee Paper, `Dark` Espresso).
-   * **Quick Log (Minimal White):** clean white with warm coffee undertones.
-   * **Quick Log (Minimal Black):** plain black with warm coffee and white undertones.
-   * Each widget shows a small **meBudget** logo icon at the start, an **"Add expense"** field button, and a **mic** button — **zero saved data while idle**. After typing or speaking an entry in `QuickLogActivity`, the entire widget switches into an inline **confirmation bar** displaying the parsed amount/category (or loan), the note text, a **tick (✓)** button to save atomically, and a **cross (✕)** button to discard. Both work without unlocking App Lock and stay off the lock screen on API 36+ (`home_screen|not_keyguard`).
+6. **Quick Log Home-Screen Widgets (`4×1` Bar & `2×2` Square, 3 Styles Each):** Six interchangeable widgets (all using `AppWidgetProvider` + `RemoteViews`) share the exact same behavior across two form factors:
+   * **`4×1` horizontal bar** (default) and **`2×2` square tile** (outlined logo top-left, `"meBudget"` wordmark in `Crimson Pro` top-right, Type & Mic icon buttons in between).
+   * Three matching styles: **App theme** (syncs with Appearance), **Minimal White** (white with warm coffee undertones), and **Minimal Black** (black with warm coffee and white undertones).
+   * Zero saved data while idle; after entering an item in `QuickLogActivity`, the entire widget switches into an inline **confirmation bar** displaying the parsed amount/category (or loan), note text, **tick (✓)**, and **cross (✕)**. Works without unlocking App Lock and stays off the lock screen on API 36+ (`home_screen|not_keyguard`).
 
 ### 3.2 Localization & Voice Languages
 * **6 UI Display Languages (with variants):**

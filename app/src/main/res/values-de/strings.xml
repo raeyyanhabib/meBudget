@@ -52,6 +52,12 @@
     <string name="widget_minimal_light_description">Schlichtes weißes Widget mit Kaffee-Akzenten. Keine Daten im Leerlauf.</string>
     <string name="widget_minimal_dark_label">Schnelleintrag (Schwarz)</string>
     <string name="widget_minimal_dark_description">Minimalistisches schwarzes Widget mit Kaffee- und Weißtönen.</string>
+    <string name="widget_square_app_label">Schnelleintrag 2×2 (Theme)</string>
+    <string name="widget_square_app_description">Kompakte Kachel passend zum meBudget-Theme.</string>
+    <string name="widget_square_light_label">Schnelleintrag 2×2 (Weiß)</string>
+    <string name="widget_square_light_description">Schlichte weiße Kachel mit Kaffee-Akzenten. Keine Daten im Leerlauf.</string>
+    <string name="widget_square_dark_label">Schnelleintrag 2×2 (Schwarz)</string>
+    <string name="widget_square_dark_description">Schwarze Kachel mit Kaffee- und Weißtönen. Keine Daten im Leerlauf.</string>
     <string name="widget_add_expense">Ausgabe hinzufügen</string>
     <string name="widget_add_expense_cd">Ausgabe eintippen</string>
     <string name="widget_voice_cd">Ausgabe einsprechen</string>

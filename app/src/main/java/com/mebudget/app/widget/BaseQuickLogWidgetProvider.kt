@@ -10,7 +10,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 abstract class BaseQuickLogWidgetProvider(
-    private val style: WidgetStyle
+    private val style: WidgetStyle,
+    private val formFactor: WidgetFormFactor = WidgetFormFactor.BAR_4X1
 ) : AppWidgetProvider() {
 
     override fun onUpdate(
@@ -26,7 +27,7 @@ abstract class BaseQuickLogWidgetProvider(
             try {
                 val settings = (appContext as MeBudgetApp).container.settingsDataStore.readSettings()
                 val draft = PendingWidgetDraftStore.get(appContext)
-                val views = QuickLogWidgetRenderer.build(appContext, settings, style, draft)
+                val views = QuickLogWidgetRenderer.build(appContext, settings, style, formFactor, draft)
                 for (id in appWidgetIds) {
                     appWidgetManager.updateAppWidget(id, views)
                 }

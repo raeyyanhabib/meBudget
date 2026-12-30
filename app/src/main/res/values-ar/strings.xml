@@ -52,6 +52,12 @@
     <string name="widget_minimal_light_description">أداة بيضاء بسيطة بلمسات القهوة. لا تعرض بيانات عند السكون.</string>
     <string name="widget_minimal_dark_label">تسجيل سريع (أسود)</string>
     <string name="widget_minimal_dark_description">أداة سوداء بسيطة بلمسات القهوة والأبيض. لا تعرض بيانات عند السكون.</string>
+    <string name="widget_square_app_label">تسجيل سريع 2×2 (المظهر)</string>
+    <string name="widget_square_app_description">مربع مدمج يتطابق مع مظهر meBudget.</string>
+    <string name="widget_square_light_label">تسجيل سريع 2×2 (أبيض)</string>
+    <string name="widget_square_light_description">مربع أبيض بسيط بلمسات القهوة. لا بيانات عند السكون.</string>
+    <string name="widget_square_dark_label">تسجيل سريع 2×2 (أسود)</string>
+    <string name="widget_square_dark_description">مربع أسود بسيط بلمسات القهوة والأبيض. لا بيانات عند السكون.</string>
     <string name="widget_add_expense">إضافة مصروف</string>
     <string name="widget_add_expense_cd">إضافة مصروف بالكتابة</string>
     <string name="widget_voice_cd">إضافة مصروف بالصوت</string>

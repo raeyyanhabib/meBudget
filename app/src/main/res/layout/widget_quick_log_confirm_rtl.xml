@@ -8,7 +8,7 @@
     android:layoutDirection="rtl"
     android:orientation="horizontal"
     android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp">
+    android:paddingVertical="6dp">
 
     <ImageButton
         android:id="@+id/widget_confirm_button"
@@ -50,20 +50,20 @@
             android:maxLines="1"
             android:textColor="#2E221B"
             android:textDirection="rtl"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/widget_confirm_note"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:fontFamily="@font/pt_sans_regular"
             android:gravity="end"
             android:maxLines="1"
             android:textColor="#756256"
             android:textDirection="rtl"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <ImageView

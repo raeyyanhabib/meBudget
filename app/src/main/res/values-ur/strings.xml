@@ -52,6 +52,12 @@
     <string name="widget_minimal_light_description">کافی رنگ کے ساتھ سادہ سفید وجٹ۔ خالی حالت میں کوئی ڈیٹا نہیں دکھاتا۔</string>
     <string name="widget_minimal_dark_label">فوری اندراج (سیاہ)</string>
     <string name="widget_minimal_dark_description">کافی اور سفید جھلک کے ساتھ سادہ سیاہ وجٹ۔ کوئی ڈیٹا نہیں دکھاتا۔</string>
+    <string name="widget_square_app_label">فوری اندراج 2×2 (تھیم)</string>
+    <string name="widget_square_app_description">meBudget کی تھیم کے مطابق مربع وجٹ۔</string>
+    <string name="widget_square_light_label">فوری اندراج 2×2 (سفید)</string>
+    <string name="widget_square_light_description">کافی رنگ کے ساتھ سادہ سفید مربع وجٹ۔</string>
+    <string name="widget_square_dark_label">فوری اندراج 2×2 (سیاہ)</string>
+    <string name="widget_square_dark_description">کافی اور سفید جھلک کے ساتھ سادہ سیاہ مربع وجٹ۔</string>
     <string name="widget_add_expense">خرچ شامل کریں</string>
     <string name="widget_add_expense_cd">لکھ کر خرچ شامل کریں</string>
     <string name="widget_voice_cd">بول کر خرچ شامل کریں</string>

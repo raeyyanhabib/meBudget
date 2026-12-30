@@ -47,8 +47,8 @@ If you choose to use voice logging:
 - If the required offline language pack is not installed on your phone, meBudget prompts you to open Android's Voice Input settings so you can install it, and lets you continue typing in the meantime.
 - meBudget does not save raw audio recordings and does not send audio to any server operated by the developer.
 
-**Home-Screen Quick Log Widgets (3 Aesthetic Variants):**
-- The three optional 4×2 home-screen widgets (**App theme**, **Minimal White**, and **Minimal Black**) never display balances, totals, categories, history, or any saved data while idle.
+**Home-Screen Quick Log Widgets (`4×1` & `2×2`, 3 Styles Each):**
+- The optional home-screen widgets (**App theme**, **Minimal White**, and **Minimal Black** in `4×1` or `2×2` size) never display balances, totals, categories, history, or any saved data while idle.
 - After you type or dictate a new entry, the widget temporarily switches into a confirmation bar showing only that single pending entry with **tick (✓)** and **cross (✕)** buttons before saving to local storage.
 - They allow adding a new entry **without unlocking App Lock** and are marked `home_screen|not_keyguard` on Android 16+ (API 36+) so they cannot appear on the lock screen.
 - You can also read a summary of this policy offline inside the app under **Settings → Privacy, source & feedback**.

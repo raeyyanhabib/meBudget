@@ -10,10 +10,9 @@ import com.mebudget.app.data.prefs.AppThemeMode
 import com.mebudget.app.data.prefs.UserSettings
 
 /**
- * Builds static or confirmation-bar 4x2 Quick Log [RemoteViews] for all 3 widget styles:
- * - [WidgetStyle.APP_THEME]: follows the in-app Appearance setting (System / Light / Dark)
- * - [WidgetStyle.MINIMAL_LIGHT]: crisp white with warm coffee undertones
- * - [WidgetStyle.MINIMAL_DARK]: plain black with warm coffee & white undertones
+ * Builds static or confirmation-bar Quick Log [RemoteViews] for all 6 widget variants:
+ * - 3 styles ([WidgetStyle.APP_THEME], [WidgetStyle.MINIMAL_LIGHT], [WidgetStyle.MINIMAL_DARK])
+ * - 2 form factors ([WidgetFormFactor.BAR_4X1], [WidgetFormFactor.SQUARE_2X2])
  *
  * When idle, displays zero saved data. During confirmation, displays only the single
  * pending entry with tick (confirm) and cross (discard) buttons.
@@ -84,6 +83,7 @@ object QuickLogWidgetRenderer {
         context: Context,
         settings: UserSettings,
         style: WidgetStyle,
+        formFactor: WidgetFormFactor = WidgetFormFactor.BAR_4X1,
         pendingDraft: PendingWidgetDraft? = null
     ): RemoteViews {
         val (light, dark) = resolvePalettes(style, settings.themeMode)
@@ -91,9 +91,9 @@ object QuickLogWidgetRenderer {
         val isRtl = WidgetLocaleHelper.isRtl(settings.uiLanguageTag)
 
         return if (pendingDraft != null) {
-            buildConfirmationViews(context, localized, isRtl, light, dark, pendingDraft)
+            buildConfirmationViews(context, localized, isRtl, formFactor, light, dark, pendingDraft)
         } else {
-            buildIdleViews(context, localized, isRtl, light, dark)
+            buildIdleViews(context, localized, isRtl, formFactor, light, dark)
         }
     }
 
@@ -114,30 +114,65 @@ object QuickLogWidgetRenderer {
         context: Context,
         localized: Context,
         isRtl: Boolean,
+        formFactor: WidgetFormFactor,
         light: WidgetPalette,
         dark: WidgetPalette
     ): RemoteViews {
-        val layoutId = if (isRtl) R.layout.widget_quick_log_rtl else R.layout.widget_quick_log
+        val layoutId = when (formFactor) {
+            WidgetFormFactor.BAR_4X1 -> if (isRtl) R.layout.widget_quick_log_rtl else R.layout.widget_quick_log
+            WidgetFormFactor.SQUARE_2X2 -> if (isRtl) R.layout.widget_quick_log_square_rtl else R.layout.widget_quick_log_square
+        }
         val views = RemoteViews(context.packageName, layoutId)
+        applyCommonChrome(views, light, dark, formFactor)
 
-        views.setTextViewText(R.id.widget_text_button, localized.getString(R.string.widget_add_expense))
-        views.setContentDescription(R.id.widget_text_button, localized.getString(R.string.widget_add_expense_cd))
+        if (formFactor == WidgetFormFactor.BAR_4X1) {
+            views.setTextViewText(R.id.widget_text_button, localized.getString(R.string.widget_add_expense))
+            views.setContentDescription(R.id.widget_text_button, localized.getString(R.string.widget_add_expense_cd))
+            views.setColorStateList(
+                R.id.widget_text_button,
+                "setBackgroundTintList",
+                ColorStateList.valueOf(light.field),
+                ColorStateList.valueOf(dark.field)
+            )
+            views.setColorStateList(
+                R.id.widget_text_button,
+                "setTextColor",
+                ColorStateList.valueOf(light.secondaryText),
+                ColorStateList.valueOf(dark.secondaryText)
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_text_button,
+                createLaunchIntent(
+                    context = context,
+                    action = QuickLogActions.ACTION_QUICK_LOG_TEXT,
+                    requestCode = QuickLogActions.REQUEST_CODE_TEXT
+                )
+            )
+        } else {
+            views.setContentDescription(R.id.widget_square_type_button, localized.getString(R.string.widget_add_expense_cd))
+            views.setColorStateList(
+                R.id.widget_square_type_button,
+                "setBackgroundTintList",
+                ColorStateList.valueOf(light.field),
+                ColorStateList.valueOf(dark.field)
+            )
+            views.setColorStateList(
+                R.id.widget_square_type_button,
+                "setImageTintList",
+                ColorStateList.valueOf(light.primaryText),
+                ColorStateList.valueOf(dark.primaryText)
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_square_type_button,
+                createLaunchIntent(
+                    context = context,
+                    action = QuickLogActions.ACTION_QUICK_LOG_TEXT,
+                    requestCode = QuickLogActions.REQUEST_CODE_TEXT
+                )
+            )
+        }
+
         views.setContentDescription(R.id.widget_mic_button, localized.getString(R.string.widget_voice_cd))
-
-        applyCommonChrome(views, light, dark)
-
-        views.setColorStateList(
-            R.id.widget_text_button,
-            "setBackgroundTintList",
-            ColorStateList.valueOf(light.field),
-            ColorStateList.valueOf(dark.field)
-        )
-        views.setColorStateList(
-            R.id.widget_text_button,
-            "setTextColor",
-            ColorStateList.valueOf(light.secondaryText),
-            ColorStateList.valueOf(dark.secondaryText)
-        )
         views.setColorStateList(
             R.id.widget_mic_button,
             "setBackgroundTintList",
@@ -149,15 +184,6 @@ object QuickLogWidgetRenderer {
             "setImageTintList",
             ColorStateList.valueOf(light.accentIcon),
             ColorStateList.valueOf(dark.accentIcon)
-        )
-
-        views.setOnClickPendingIntent(
-            R.id.widget_text_button,
-            createLaunchIntent(
-                context = context,
-                action = QuickLogActions.ACTION_QUICK_LOG_TEXT,
-                requestCode = QuickLogActions.REQUEST_CODE_TEXT
-            )
         )
         views.setOnClickPendingIntent(
             R.id.widget_mic_button,
@@ -174,14 +200,22 @@ object QuickLogWidgetRenderer {
         context: Context,
         localized: Context,
         isRtl: Boolean,
+        formFactor: WidgetFormFactor,
         light: WidgetPalette,
         dark: WidgetPalette,
         draft: PendingWidgetDraft
     ): RemoteViews {
-        val layoutId = if (isRtl) {
-            R.layout.widget_quick_log_confirm_rtl
-        } else {
-            R.layout.widget_quick_log_confirm
+        val layoutId = when (formFactor) {
+            WidgetFormFactor.BAR_4X1 -> if (isRtl) {
+                R.layout.widget_quick_log_confirm_rtl
+            } else {
+                R.layout.widget_quick_log_confirm
+            }
+            WidgetFormFactor.SQUARE_2X2 -> if (isRtl) {
+                R.layout.widget_quick_log_square_confirm_rtl
+            } else {
+                R.layout.widget_quick_log_square_confirm
+            }
         }
         val views = RemoteViews(context.packageName, layoutId)
 
@@ -190,7 +224,7 @@ object QuickLogWidgetRenderer {
         views.setContentDescription(R.id.widget_cancel_button, localized.getString(R.string.action_cancel))
         views.setContentDescription(R.id.widget_confirm_button, localized.getString(R.string.action_confirm))
 
-        applyCommonChrome(views, light, dark)
+        applyCommonChrome(views, light, dark, formFactor)
 
         views.setColorStateList(
             R.id.widget_confirm_title,
@@ -253,7 +287,8 @@ object QuickLogWidgetRenderer {
     private fun applyCommonChrome(
         views: RemoteViews,
         light: WidgetPalette,
-        dark: WidgetPalette
+        dark: WidgetPalette,
+        formFactor: WidgetFormFactor
     ) {
         views.setColorStateList(
             R.id.widget_root,
@@ -267,6 +302,14 @@ object QuickLogWidgetRenderer {
             ColorStateList.valueOf(light.logoOutline),
             ColorStateList.valueOf(dark.logoOutline)
         )
+        if (formFactor == WidgetFormFactor.SQUARE_2X2) {
+            views.setColorStateList(
+                R.id.widget_brand_text,
+                "setTextColor",
+                ColorStateList.valueOf(light.primaryText),
+                ColorStateList.valueOf(dark.primaryText)
+            )
+        }
     }
 
     private fun createLaunchIntent(

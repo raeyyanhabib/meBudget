@@ -9,9 +9,12 @@ import kotlinx.coroutines.withContext
 
 object QuickLogWidgetUpdater {
     private val providers = listOf(
-        QuickLogWidgetProvider::class.java to WidgetStyle.APP_THEME,
-        QuickLogLightWidgetProvider::class.java to WidgetStyle.MINIMAL_LIGHT,
-        QuickLogDarkWidgetProvider::class.java to WidgetStyle.MINIMAL_DARK
+        Triple(QuickLogWidgetProvider::class.java, WidgetStyle.APP_THEME, WidgetFormFactor.BAR_4X1),
+        Triple(QuickLogLightWidgetProvider::class.java, WidgetStyle.MINIMAL_LIGHT, WidgetFormFactor.BAR_4X1),
+        Triple(QuickLogDarkWidgetProvider::class.java, WidgetStyle.MINIMAL_DARK, WidgetFormFactor.BAR_4X1),
+        Triple(QuickLogSquareWidgetProvider::class.java, WidgetStyle.APP_THEME, WidgetFormFactor.SQUARE_2X2),
+        Triple(QuickLogSquareLightWidgetProvider::class.java, WidgetStyle.MINIMAL_LIGHT, WidgetFormFactor.SQUARE_2X2),
+        Triple(QuickLogSquareDarkWidgetProvider::class.java, WidgetStyle.MINIMAL_DARK, WidgetFormFactor.SQUARE_2X2)
     )
 
     suspend fun updateAll(context: Context) = withContext(Dispatchers.IO) {
@@ -20,11 +23,11 @@ object QuickLogWidgetUpdater {
         val settings = (appContext as MeBudgetApp).container.settingsDataStore.readSettings()
         val draft = PendingWidgetDraftStore.get(appContext)
 
-        for ((providerClass, style) in providers) {
+        for ((providerClass, style, formFactor) in providers) {
             val component = ComponentName(appContext, providerClass)
             val ids = manager.getAppWidgetIds(component)
             if (ids.isEmpty()) continue
-            val views = QuickLogWidgetRenderer.build(appContext, settings, style, draft)
+            val views = QuickLogWidgetRenderer.build(appContext, settings, style, formFactor, draft)
             for (id in ids) {
                 manager.updateAppWidget(id, views)
             }

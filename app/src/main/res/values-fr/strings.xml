@@ -52,6 +52,12 @@
     <string name="widget_minimal_light_description">Widget blanc épuré aux touches café. Aucune donnée affichée au repos.</string>
     <string name="widget_minimal_dark_label">Saisie rapide (Noir)</string>
     <string name="widget_minimal_dark_description">Widget noir minimaliste aux nuances café et blanches. Aucune donnée au repos.</string>
+    <string name="widget_square_app_label">Saisie rapide 2×2 (Thème)</string>
+    <string name="widget_square_app_description">Tuile carrée compacte suivant le thème de meBudget.</string>
+    <string name="widget_square_light_label">Saisie rapide 2×2 (Blanc)</string>
+    <string name="widget_square_light_description">Tuile blanche épurée aux touches café. Aucune donnée au repos.</string>
+    <string name="widget_square_dark_label">Saisie rapide 2×2 (Noir)</string>
+    <string name="widget_square_dark_description">Tuile noire minimaliste aux nuances café et blanches.</string>
     <string name="widget_add_expense">Ajouter une dépense</string>
     <string name="widget_add_expense_cd">Ajouter une dépense par texte</string>
     <string name="widget_voice_cd">Ajouter une dépense par voix</string>

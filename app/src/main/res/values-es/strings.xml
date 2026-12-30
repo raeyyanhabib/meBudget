@@ -52,6 +52,12 @@
     <string name="widget_minimal_light_description">Widget blanco limpio con tonos café. No muestra datos en reposo.</string>
     <string name="widget_minimal_dark_label">Registro rápido (Negro)</string>
     <string name="widget_minimal_dark_description">Widget negro minimalista con matices café y blancos.</string>
+    <string name="widget_square_app_label">Registro rápido 2×2 (Tema)</string>
+    <string name="widget_square_app_description">Mosaico cuadrado que sigue el tema de meBudget.</string>
+    <string name="widget_square_light_label">Registro rápido 2×2 (Blanco)</string>
+    <string name="widget_square_light_description">Mosaico blanco limpio con tonos café. Sin datos en reposo.</string>
+    <string name="widget_square_dark_label">Registro rápido 2×2 (Negro)</string>
+    <string name="widget_square_dark_description">Mosaico negro minimalista con matices café y blancos.</string>
     <string name="widget_add_expense">Añadir gasto</string>
     <string name="widget_add_expense_cd">Añadir gasto escribiendo</string>
     <string name="widget_voice_cd">Añadir gasto por voz</string>

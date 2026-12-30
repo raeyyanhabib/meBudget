@@ -52,6 +52,12 @@
     <string name="widget_minimal_light_description">Clean white widget with coffee accents. Shows no saved data while idle.</string>
     <string name="widget_minimal_dark_label">Quick Log (Minimal Black)</string>
     <string name="widget_minimal_dark_description">Minimal black widget with coffee and white undertones. Shows no saved data while idle.</string>
+    <string name="widget_square_app_label">Quick Log 2×2 (App theme)</string>
+    <string name="widget_square_app_description">Compact square tile matching your meBudget theme. Add entries by typing or voice.</string>
+    <string name="widget_square_light_label">Quick Log 2×2 (Minimal White)</string>
+    <string name="widget_square_light_description">Clean white square tile with coffee accents. Zero saved data while idle.</string>
+    <string name="widget_square_dark_label">Quick Log 2×2 (Minimal Black)</string>
+    <string name="widget_square_dark_description">Minimal black square tile with coffee and white undertones. Zero saved data while idle.</string>
     <string name="widget_add_expense">Add expense</string>
     <string name="widget_add_expense_cd">Add expense by typing</string>
     <string name="widget_voice_cd">Add expense by voice</string>
