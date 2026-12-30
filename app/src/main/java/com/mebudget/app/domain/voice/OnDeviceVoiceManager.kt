@@ -100,9 +100,10 @@ class OnDeviceVoiceManager(
 
             override fun onPartialResults(partialResults: Bundle?) {
                 if (currentSessionId != activeSessionId) return
-                val text = partialResults
+                val hypotheses = partialResults
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull().orEmpty()
+                    .orEmpty()
+                val text = VoiceTranscriptSanitizer.sanitize(hypotheses)
                 if (text.isNotBlank()) {
                     speechDetected = true
                     latestTranscript = text
@@ -113,9 +114,12 @@ class OnDeviceVoiceManager(
 
             override fun onResults(results: Bundle?) {
                 if (currentSessionId != activeSessionId) return
-                val finalText = (results
+                val hypotheses = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull() ?: latestTranscript).trim()
+                    .orEmpty()
+                val finalText = VoiceTranscriptSanitizer.sanitize(hypotheses)
+                    .ifBlank { latestTranscript }
+                    .trim()
                 AppLogger.action("voice_result", "session=$currentSessionId chars=${finalText.length}")
                 releaseRecognizerDeferred()
                 if (finalText.isNotBlank()) {

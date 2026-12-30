@@ -65,8 +65,15 @@ object TriggerDictionary {
         "gbp" to "GBP", "pound" to "GBP", "pounds" to "GBP", "£" to "GBP",
         "pkr" to "PKR", "rs" to "PKR", "rupee" to "PKR", "rupees" to "PKR",
         "aed" to "AED", "dirham" to "AED", "dirhams" to "AED",
-        "sar" to "SAR", "riyal" to "SAR", "riyals" to "SAR"
+        "sar" to "SAR", "riyal" to "SAR", "riyals" to "SAR",
+        "cad" to "CAD", "aud" to "AUD", "inr" to "INR",
+        "lira" to "TRY", "myr" to "MYR", "ringgit" to "MYR",
+        "jpy" to "JPY", "yen" to "JPY"
     )
+
+    val spokenCurrencyWords: Set<String> = currencyAliases.keys
+        .filterNot { it == "$" || it == "€" || it == "£" }
+        .toSet() + setOf("ڈالر", "روپے", "روپیہ", "ریال", "درہم", "دولار", "يورو", "جنيه")
 
     val personStopWords: Set<String> = setOf(
         "to", "for", "from", "the", "a", "an", "my", "on", "at", "in",
